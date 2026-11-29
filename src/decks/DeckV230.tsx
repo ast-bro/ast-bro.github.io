@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
 import { TerminalDemo } from '../components/TerminalDemo'
+import { VersionPicker } from '../components/VersionPicker'
 
 const slideLabels = ['Overview', 'Video', 'Terrain', 'Pipeline', 'Demo', 'System', 'Ask']
 
@@ -282,14 +283,17 @@ function DeckV230() {
             <div className="brand-subtitle">Technical Cartography</div>
           </div>
         </div>
-        <a
-          className="chrome-coords chrome-coords--link"
-          href="https://github.com/aeroxy/ast-bro"
-          target="_blank"
-          rel="noreferrer"
-        >
-          https://github.com/aeroxy/ast-bro
-        </a>
+        <div className="header-actions">
+          <VersionPicker currentVersion="v2.3.0" />
+          <a
+            className="chrome-coords chrome-coords--link"
+            href="https://github.com/aeroxy/ast-bro"
+            target="_blank"
+            rel="noreferrer"
+          >
+            https://github.com/aeroxy/ast-bro
+          </a>
+        </div>
       </header>
 
       <main className="deck">

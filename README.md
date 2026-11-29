@@ -10,11 +10,15 @@ This site is built to present the ast-bro visual identity, the `sb squeeze` stor
 
 Core capabilities include:
 
-- `map`, `digest`, `show`: inspect file shape and symbol source without dumping full bodies by default
+- `map`, `digest`, `show`: inspect file shape and symbol source across 15 languages without dumping full bodies
 - `surface`: resolve the true public API of a package, crate, or module
-- `deps`, `reverse-deps`, `cycles`, `graph`: inspect file-level dependency graphs
-- `callers`, `callees`: inspect AST-accurate symbol-level call graphs
-- `search`, `find-related`: hybrid symbol and behaviour search across the repo
+- `deps`, `reverse-deps`, `cycles`, `graph`: inspect file-level dependency graphs with multi-module workspace support
+- `callers`, `callees`: inspect AST-accurate symbol-level call graphs with import binding and scope resolution
+- `trace`: find the shortest static call path between two functions with inlined bodies
+- `impact`: blast radius analysis combining callers, callees, reverse-deps, and tests
+- `context`: token-budgeted relevant code extraction for LLM coding agents
+- `search`, `find-related`: blazing-fast hybrid BM25 + dense semantic search with pinned models
+- `run`: metavariable AST pattern search and rewrite with deduplicated walks
 - `squeeze`: compress repetitive logs and text into a smaller reversible format
 
 ## ast-outline Rename
