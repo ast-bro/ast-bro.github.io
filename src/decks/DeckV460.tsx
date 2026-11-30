@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
 import { TerminalDemo, type Frame } from '../components/TerminalDemo'
 import { VersionPicker } from '../components/VersionPicker'
-
-const slideLabels = ['Overview', 'ElixirGraph', 'ExUnit', 'Isolation', 'PiAgent', 'Demo', 'System', 'Ask']
 
 const elixirGraphFeatures = [
   {
@@ -15,7 +13,7 @@ const elixirGraphFeatures = [
   },
   {
     tag: 'calls',
-    title: 'Elixir Call Graph & Arity',
+    title: 'Elixir Call Graph and Arity',
     body: 'callers, callees, trace, impact, and context fully support Elixir. Calls resolve by target module, import (only/except), alias, and function arity.',
     coord: 'src/calls/elixir.rs resolve_call',
   },
@@ -35,31 +33,31 @@ const elixirGraphFeatures = [
 
 const exUnitPipeline = [
   {
-    tag: '1',
+    step: '1',
     title: 'ExUnit Blocks as Declarations',
     body: 'ExUnit test, setup, setup_all, and describe macros are recognized as first-class declarations in sb map and the AST index.',
     meta: 'src/adapters/elixir.rs extract_exunit',
   },
   {
-    tag: '2',
+    step: '2',
     title: 'Tests Register as Callers',
     body: 'Any function invoked inside an ExUnit test block is registered with a test caller edge, creating bidirectional links between tests and code.',
     meta: 'src/calls/extract.rs link_test_callers',
   },
   {
-    tag: '3',
+    step: '3',
     title: 'callers --tests Filtering',
     body: 'Running sb callers Function.name --tests surfaces only the test cases exercising that function, perfect for test impact analysis.',
     meta: 'src/calls/cli.rs run_callers',
   },
   {
-    tag: '4',
+    step: '4',
     title: 'impact --mode tests',
     body: 'sb impact Module.action --mode tests predicts every ExUnit test file and individual test case that could break when editing that module.',
     meta: 'src/impact.rs compute_test_impact',
   },
   {
-    tag: '5',
+    step: '5',
     title: 'Isolated Test Scope',
     body: 'Test fixtures and test helpers do not pollute production public surface reports emitted by sb surface.',
     meta: 'src/surface/filter.rs',
@@ -70,13 +68,13 @@ const isolationSignals = [
   {
     tag: 'families',
     title: 'Strict Language Families',
-    body: 'Bare calls are locked to candidates in the caller\'s language family: TypeScript/TSX/JavaScript form one family; Java/Kotlin/Scala form another.',
+    body: 'Bare calls are locked to candidates in the caller language family: TypeScript and JavaScript form one family; Java, Kotlin, and Scala form another.',
     coord: 'src/calls/resolve.rs check_language_family',
   },
   {
     tag: 'zero-leak',
     title: 'Zero Cross-Language Leakage',
-    body: 'Eliminates cases where a JavaScript dispatch() call could falsely resolve to a Python dispatch() function in polyglot codebases.',
+    body: 'Eliminates cases where a JavaScript dispatch call could falsely resolve to a Python dispatch function in polyglot codebases.',
     coord: 'src/calls/resolve.rs filter_candidates',
   },
   {
@@ -86,89 +84,11 @@ const isolationSignals = [
     coord: 'src/core.rs SymbolTable::lookup_dotted',
   },
   {
-    tag: 'cache',
-    title: 'One-Time Graph Rebuild',
-    body: 'The graph cache automatically detects the schema update and rebuilds once to re-index language family boundaries.',
-    coord: 'src/graph_cache/shared.rs',
-  },
-]
-
-const piAgentSignals = [
-  {
     tag: 'target-pi',
     title: 'sb install --target pi',
     body: 'Introduced native installer target for the Pi coding agent, configuring permissions, tool bindings, and agent workflow guidelines.',
     coord: 'src/install/pi.rs',
   },
-  {
-    tag: 'prompt',
-    title: 'Curated Agent Guidelines',
-    body: 'Installs optimized token-saving instructions guiding the Pi agent to prefer sb digest, sb impact, and sb context before file reads.',
-    coord: 'src/install/prompt.rs',
-  },
-  {
-    tag: 'hooks',
-    title: 'Transparent Fallback Hooks',
-    body: 'Configures tool invocation hooks so oversized tool returns receive structured ast-bro navigation indexes automatically.',
-    coord: 'src/hook/pi_hook.rs',
-  },
-  {
-    tag: 'ecosystem',
-    title: 'Multi-Agent Support',
-    body: 'Pi joins Claude Code, Cursor, OpenCode, and Cline as a supported agent environment with dedicated CLI installation.',
-    coord: 'src/install/targets.rs',
-  },
-]
-
-const proofCards = [
-  {
-    title: 'Full Elixir Dependency & Call Graph',
-    body: 'deps, reverse-deps, callers, callees, trace, impact, and context fully operational on Elixir OTP code.',
-    meta: 'src/deps/resolver/elixir.rs',
-  },
-  {
-    title: 'ExUnit Test Caller Integration',
-    body: 'ExUnit test blocks map as declarations; callers --tests and impact --mode tests pinpoint test blast radius.',
-    meta: 'src/adapters/elixir.rs',
-  },
-  {
-    title: 'Language-Family Isolation',
-    body: 'Bare calls never cross language family boundaries (TS/JS family, JVM family), preventing false polyglot links.',
-    meta: 'src/calls/resolve.rs',
-  },
-  {
-    title: 'sb install --target pi',
-    body: 'One-click installer and workflow instructions for the Pi coding agent ecosystem.',
-    meta: 'src/install/pi.rs',
-  },
-]
-
-const roadmap = [
-  {
-    phase: 'NOW',
-    title: 'Trace Elixir Systems',
-    body: 'Use sb trace and sb impact across Phoenix and Elixir backends to understand OTP gen_server message paths.',
-  },
-  {
-    phase: 'WEEKS',
-    title: 'Targeted Test Runs',
-    body: 'Run sb impact <func> --mode tests before submitting PRs to run only the relevant ExUnit test files.',
-  },
-  {
-    phase: 'MONTHS',
-    title: 'Install for Pi Agents',
-    body: 'Equip Pi agent instances with sb install --target pi for token-efficient autonomous coding.',
-  },
-]
-
-const ambientNodes = [
-  { x: '14%', y: '24%', size: 'lg' },
-  { x: '26%', y: '64%', size: 'sm' },
-  { x: '40%', y: '28%', size: 'sm' },
-  { x: '54%', y: '48%', size: 'lg' },
-  { x: '66%', y: '16%', size: 'sm' },
-  { x: '78%', y: '68%', size: 'lg' },
-  { x: '88%', y: '34%', size: 'sm' },
 ]
 
 const elixirCallersScript: Frame[] = [
@@ -228,501 +148,343 @@ sb install --target pi
 \`\`\`
 `
 
-function DeckV460() {
-  const [current, setCurrent] = useState(0)
-  const sectionRefs = useRef<Array<HTMLElement | null>>([])
-
-  const lastSlide = slideLabels.length - 1
-  const demoRunId = current === 5 ? 1 : 0
-
-  const goToSlide = useCallback((index: number) => {
-    const clamped = Math.max(0, Math.min(lastSlide, index))
-    setCurrent(clamped)
-
-    const sectionElement = sectionRefs.current[clamped]
-    if (sectionElement) {
-      sectionElement.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      })
-    }
-  }, [lastSlide])
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return
-      }
-
-      if (
-        event.key === 'ArrowRight' ||
-        event.key === 'ArrowDown' ||
-        event.key === ' ' ||
-        event.key === 'PageDown'
-      ) {
-        event.preventDefault()
-        goToSlide(current + 1)
-      }
-
-      if (
-        event.key === 'ArrowLeft' ||
-        event.key === 'ArrowUp' ||
-        event.key === 'Backspace' ||
-        event.key === 'PageUp'
-      ) {
-        event.preventDefault()
-        goToSlide(current - 1)
-      }
-
-      if (event.key === 'Home') {
-        event.preventDefault()
-        goToSlide(0)
-      }
-
-      if (event.key === 'End') {
-        event.preventDefault()
-        goToSlide(lastSlide)
-      }
-
-      if (/^[1-8]$/.test(event.key)) {
-        event.preventDefault()
-        goToSlide(Number(event.key) - 1)
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [current, lastSlide, goToSlide])
-
-  useEffect(() => {
-    const sections = sectionRefs.current.filter(
-      (section): section is HTMLElement => section !== null,
-    )
-
-    if (!sections.length) {
-      return
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
-
-        if (!visible) {
-          return
-        }
-
-        const index = Number(visible.target.getAttribute('data-slide'))
-        if (!Number.isNaN(index)) {
-          setCurrent(index)
-        }
-      },
-      {
-        threshold: [0.1, 0.25, 0.4, 0.6, 0.8],
-        rootMargin: '-10% 0px -20% 0px',
-      },
-    )
-
-    sections.forEach((section) => observer.observe(section))
-    return () => observer.disconnect()
-  }, [])
+export function DeckV460() {
+  const [demoRunId, setDemoRunId] = useState(0)
 
   return (
-    <div className="deck-shell">
-      <div className="ambient-layer" aria-hidden="true">
-        <div className="ambient-grid" />
-        <div className="ambient-radial ambient-radial--left" />
-        <div className="ambient-radial ambient-radial--right" />
-        <div className="ambient-roads">
-          <span />
-          <span />
-          <span />
-        </div>
-        {ambientNodes.map((node) => (
-          <span
-            key={`${node.x}-${node.y}`}
-            className={`ambient-node ambient-node--${node.size}`}
-            style={{ left: node.x, top: node.y }}
-          />
-        ))}
-      </div>
-
-      <header className="deck-chrome deck-chrome--top">
-        <div className="brand-lockup">
-          <img
-            className="brand-mark"
-            src="/sb-192.png"
-            alt="ast-bro sb logo"
-            width="56"
-            height="56"
-          />
-          <div>
-            <div className="brand-name">ast-bro</div>
-            <div className="brand-subtitle">Technical Cartography</div>
-          </div>
-        </div>
-        <div className="header-actions">
-          <VersionPicker currentVersion="v4.6.0" />
-          <a
-            className="chrome-coords chrome-coords--link"
-            href="https://github.com/aeroxy/ast-bro"
-            target="_blank"
-            rel="noreferrer"
-          >
-            https://github.com/aeroxy/ast-bro
+    <div className="landing-shell">
+      <header className="site-header">
+        <div className="container site-header__inner">
+          <a href="#" className="brand-lockup">
+            <img
+              className="brand-mark"
+              src="/sb-192.png"
+              alt="ast-bro logo"
+              width="40"
+              height="40"
+            />
+            <div>
+              <div className="brand-name">ast-bro</div>
+              <div className="brand-subtitle">v4.6.0 Archive</div>
+            </div>
           </a>
+
+          <nav className="site-nav" aria-label="Main navigation">
+            <a href="#features" className="site-nav__link">
+              Elixir Graph
+            </a>
+            <a href="#pipeline" className="site-nav__link">
+              ExUnit
+            </a>
+            <a href="#demo" className="site-nav__link">
+              Live Demo
+            </a>
+            <a href="#architecture" className="site-nav__link">
+              Isolation
+            </a>
+            <a href="#install" className="site-nav__link">
+              Install
+            </a>
+          </nav>
+
+          <div className="header-actions">
+            <VersionPicker currentVersion="v4.6.0" />
+            <a
+              className="btn btn--secondary btn--sm"
+              href="https://github.com/aeroxy/ast-bro"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub
+            </a>
+          </div>
         </div>
       </header>
 
-      <main className="deck">
-        <section
-          id="slide-overview"
-          ref={(element) => {
-            sectionRefs.current[0] = element
-          }}
-          data-slide="0"
-          className={`slide ${current === 0 ? 'is-active' : ''}`}
-        >
-          <div className="slide-frame slide-frame--hero">
-            <div className="hero-copy">
-              <p className="eyebrow">AST-BRO / V4.6.0</p>
-              <h1>
-                FULL ELIXIR GRAPH.
-                <span>LANGUAGE ISOLATION & AGENT SUPPORT.</span>
-              </h1>
-              <p className="lede">
-                Elixir graduates from outline maps to full dependency and call graph navigation:
-                <code>deps</code>, <code>cycles</code>, <code>callers</code>, <code>trace</code>,{' '}
-                <code>impact</code>, and <code>context</code>. ExUnit tests become first-class callers
-                for surgical impact analysis. Strict language family boundaries block cross-language
-                call leakage, and <code>sb install --target pi</code> adds support for the Pi agent.
-              </p>
-              <div className="metric-row">
-                <article className="metric-card">
-                  <span className="metric-value">Elixir Graph</span>
-                  <span className="metric-label">deps, callers & trace</span>
-                </article>
-                <article className="metric-card">
-                  <span className="metric-value">ExUnit Tests</span>
-                  <span className="metric-label">impact --mode tests</span>
-                </article>
-                <article className="metric-card">
-                  <span className="metric-value">Zero Leak</span>
-                  <span className="metric-label">strict language isolation</span>
-                </article>
+      <main className="landing-content">
+        {/* Hero Section */}
+        <section className="section section--hero">
+          <div className="container">
+            <div className="hero-grid">
+              <div className="hero-copy">
+                <h1>Elixir graph navigation and ExUnit test callers</h1>
+                <p className="lede">
+                  Full Elixir dependency and call graphs with zero cross-language leakages.
+                </p>
+                <div className="hero-actions">
+                  <a className="btn btn--primary" href="#install">
+                    Install ast-bro
+                  </a>
+                  <a className="btn btn--secondary" href="#demo">
+                    Explore live demo
+                  </a>
+                </div>
+                <div className="metric-row">
+                  <article className="metric-card">
+                    <span className="metric-value">15</span>
+                    <span className="metric-label">languages supported</span>
+                  </article>
+                  <article className="metric-card">
+                    <span className="metric-value">ExUnit</span>
+                    <span className="metric-label">test caller integration</span>
+                  </article>
+                  <article className="metric-card">
+                    <span className="metric-value">0</span>
+                    <span className="metric-label">cross-language leakages</span>
+                  </article>
+                </div>
               </div>
-            </div>
 
-            <div className="hero-map">
-              <svg viewBox="0 0 640 480" className="hero-map__svg" aria-hidden="true">
-                <path d="M55 385 L175 295 L260 315 L350 205 L470 225 L585 105" />
-                <path d="M105 145 L205 185 L305 145 L425 185 L515 325" />
-                <path d="M125 425 L225 365 L335 375 L435 405 L565 345" />
-                <path d="M260 315 L305 145" className="hero-map__minor" />
-                <path d="M350 205 L435 405" className="hero-map__minor" />
-                <path d="M470 225 L515 325" className="hero-map__minor" />
-                <circle cx="55" cy="385" r="8" />
-                <circle cx="175" cy="295" r="10" />
-                <circle cx="260" cy="315" r="7" />
-                <circle cx="350" cy="205" r="11" />
-                <circle cx="470" cy="225" r="8" />
-                <circle cx="585" cy="105" r="12" />
-                <circle cx="205" cy="185" r="7" />
-                <circle cx="305" cy="145" r="8" />
-                <circle cx="425" cy="185" r="6" />
-                <circle cx="515" cy="325" r="9" />
-              </svg>
-              <div className="legend-box">
-                <span className="legend-box__label">v4.6.0 Graph Engine</span>
-                <p>Elixir OTP call graph resolver & language family boundaries</p>
+              <div className="hero-map" aria-label="ast-bro Elixir cartography visual">
+                <svg viewBox="0 0 640 480" className="hero-map__svg" aria-hidden="true">
+                  <path d="M52 400 L180 290 L260 300 L340 220 L490 180 L590 100" />
+                  <path d="M90 140 L180 190 L260 160 L400 200 L520 340" />
+                  <path d="M130 430 L230 360 L290 370 L420 400 L550 360" />
+                  <path d="M260 300 L258 160" className="hero-map__minor" />
+                  <path d="M340 220 L420 400" className="hero-map__minor" />
+                  <path d="M490 180 L520 340" className="hero-map__minor" />
+                  <circle cx="52" cy="400" r="8" />
+                  <circle cx="180" cy="290" r="11" />
+                  <circle cx="260" cy="300" r="7" />
+                  <circle cx="340" cy="220" r="10" />
+                  <circle cx="490" cy="180" r="8" />
+                  <circle cx="590" cy="100" r="12" />
+                  <circle cx="180" cy="190" r="7" />
+                  <circle cx="260" cy="160" r="8" />
+                  <circle cx="400" cy="200" r="6" />
+                  <circle cx="520" cy="340" r="9" />
+                </svg>
+                <div className="map-chip map-chip--a">Elixir deps graph</div>
+                <div className="map-chip map-chip--b">ExUnit test caller</div>
+                <div className="map-chip map-chip--c">Language isolation</div>
+                <div className="legend-box">
+                  <span className="legend-box__label">v4.6.0 Elixir Engine</span>
+                  <p>Full OTP dependency mapping and test blast radius prediction</p>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="slide-anchor">
-            <span>elixir dependencies / elixir call graph / exunit test callers / pi agent</span>
-            <span>ast-bro / v4.6.0 release overview</span>
           </div>
         </section>
 
-        <section
-          id="slide-elixirgraph"
-          ref={(element) => {
-            sectionRefs.current[1] = element
-          }}
-          data-slide="1"
-          className={`slide ${current === 1 ? 'is-active' : ''}`}
-        >
-          <div className="slide-frame">
-            <div className="section-heading">
-              <p className="eyebrow">GRAPH CARTOGRAPHY</p>
-              <h2>FULL ELIXIR DEPENDENCIES & CALL GRAPH</h2>
+        {/* Section 1: Features & Elixir Graph */}
+        <section id="features" className="section">
+          <div className="container">
+            <div className="section-head">
+              <h2>Full Elixir graph cartography and execution paths</h2>
+              <p className="lead">
+                Parse .ex and .exs files into unified AST call graphs with arity tracking.
+              </p>
             </div>
             <div className="signal-grid">
               {elixirGraphFeatures.map((feat) => (
                 <article key={feat.tag} className="signal-card">
-                  <span className="signal-card__tag">{feat.tag}</span>
-                  <p className="signal-card__title">{feat.title}</p>
+                  <h3 className="signal-card__title">{feat.title}</h3>
                   <p className="signal-card__body">{feat.body}</p>
-                  <span className="signal-card__coord">{feat.coord}</span>
+                  <div className="signal-card__footer">
+                    <span className="signal-card__tag">{feat.tag}</span>
+                    <span className="signal-card__coord">{feat.coord}</span>
+                  </div>
                 </article>
               ))}
             </div>
           </div>
-          <div className="slide-anchor">
-            <span>module resolution / import only/except / arity matching / static trace</span>
-            <span>deep call intelligence across Elixir OTP architectures</span>
-          </div>
         </section>
 
-        <section
-          id="slide-exunit"
-          ref={(element) => {
-            sectionRefs.current[2] = element
-          }}
-          data-slide="2"
-          className={`slide ${current === 2 ? 'is-active' : ''}`}
-        >
-          <div className="slide-frame">
-            <div className="section-heading">
-              <p className="eyebrow">TEST IMPACT</p>
-              <h2>EXUNIT TEST CALLERS & BLAST RADIUS</h2>
+        {/* Section 2: ExUnit Pipeline */}
+        <section id="pipeline" className="section section--paper-2">
+          <div className="container">
+            <div className="section-head">
+              <h2>ExUnit test caller integration and impact</h2>
+              <p className="lead">
+                Bidirectional caller mapping between production functions and ExUnit test cases.
+              </p>
             </div>
-            <div className="pipeline-row">
-              {exUnitPipeline.map((step) => (
-                <article key={step.tag} className="pipeline-card">
-                  <span className="pipeline-card__tag">Step {step.tag}</span>
-                  <p className="pipeline-card__title">{step.title}</p>
-                  <p className="pipeline-card__body">{step.body}</p>
-                  <span className="pipeline-card__coord">{step.meta}</span>
+            <div className="pipeline-grid">
+              {exUnitPipeline.map((item) => (
+                <article key={item.step} className="pipeline-card">
+                  <h3 className="pipeline-card__title">{item.title}</h3>
+                  <p className="pipeline-card__body">{item.body}</p>
+                  <div className="pipeline-card__footer">
+                    <span className="pipeline-card__tag">Phase {item.step}</span>
+                    <span className="pipeline-card__coord">{item.meta}</span>
+                  </div>
                 </article>
               ))}
             </div>
           </div>
-          <div className="slide-anchor">
-            <span>exunit declarations / test callers / impact --mode tests / isolated surface</span>
-            <span>targeted testing for Elixir refactoring</span>
-          </div>
         </section>
 
-        <section
-          id="slide-isolation"
-          ref={(element) => {
-            sectionRefs.current[3] = element
-          }}
-          data-slide="3"
-          className={`slide ${current === 3 ? 'is-active' : ''}`}
-        >
-          <div className="slide-frame">
-            <div className="section-heading">
-              <p className="eyebrow">POLYGLOT FIDELITY</p>
-              <h2>LANGUAGE-FAMILY ISOLATION ENFORCEMENT</h2>
+        {/* Section 3: Live Terminal Demo */}
+        <section id="demo" className="section">
+          <div className="container">
+            <div className="section-head">
+              <h2>ExUnit caller impact in live terminal</h2>
+              <p className="lead">
+                Analyze test blast radius before refactoring Elixir business logic.
+              </p>
             </div>
-            <div className="signal-grid">
-              {isolationSignals.map((item) => (
-                <article key={item.tag} className="signal-card">
-                  <span className="signal-card__tag">{item.tag}</span>
-                  <p className="signal-card__title">{item.title}</p>
-                  <p className="signal-card__body">{item.body}</p>
-                  <span className="signal-card__coord">{item.coord}</span>
-                </article>
-              ))}
-            </div>
-          </div>
-          <div className="slide-anchor">
-            <span>language families / TS+JS family / JVM family / zero polyglot leakage</span>
-            <span>clean boundaries across multi-language repositories</span>
-          </div>
-        </section>
-
-        <section
-          id="slide-piagent"
-          ref={(element) => {
-            sectionRefs.current[4] = element
-          }}
-          data-slide="4"
-          className={`slide ${current === 4 ? 'is-active' : ''}`}
-        >
-          <div className="slide-frame">
-            <div className="section-heading">
-              <p className="eyebrow">AGENT ECOSYSTEM</p>
-              <h2>PI CODING AGENT INTEGRATION</h2>
-            </div>
-            <div className="signal-grid">
-              {piAgentSignals.map((item) => (
-                <article key={item.tag} className="signal-card">
-                  <span className="signal-card__tag">{item.tag}</span>
-                  <p className="signal-card__title">{item.title}</p>
-                  <p className="signal-card__body">{item.body}</p>
-                  <span className="signal-card__coord">{item.coord}</span>
-                </article>
-              ))}
-            </div>
-          </div>
-          <div className="slide-anchor">
-            <span>install --target pi / agent guidelines / fallback hooks / multi-agent ecosystem</span>
-            <span>empowering autonomous coding agents</span>
-          </div>
-        </section>
-
-        <section
-          id="slide-demo"
-          ref={(element) => {
-            sectionRefs.current[5] = element
-          }}
-          data-slide="5"
-          className={`slide ${current === 5 ? 'is-active' : ''}`}
-        >
-          <div className="slide-frame slide-frame--demo">
-            <div className="demo-column">
-              <div className="section-heading">
-                <p className="eyebrow">LIVE INTERACTION</p>
-                <h2>EXUNIT TEST IMPACT IN ACTION</h2>
-              </div>
-              <div className="terminal-shell">
-                <div className="terminal-shell__meta">
-                  <span>TERMINAL EMULATOR</span>
-                  <span>sb impact App.Accounts.create_user --mode tests</span>
+            <div className="demo-split">
+              <div className="demo-pane">
+                <div className="terminal-header">
+                  <div className="terminal-meta">
+                    <span>Terminal emulator</span>
+                    <span>sb impact App.Accounts.create_user</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => setDemoRunId((id) => id + 1)}
+                  >
+                    Replay
+                  </button>
                 </div>
                 <TerminalDemo
-                  active={current === 5}
+                  key={demoRunId}
+                  active
                   runId={demoRunId}
                   script={elixirCallersScript}
                   meta={{
                     title: 'ast-bro impact',
-                    subtitle: 'ExUnit test impact analysis',
+                    subtitle: 'ExUnit test caller analysis',
                   }}
                 />
               </div>
-            </div>
-            <div className="demo-column">
-              <div className="markdown-surface">
-                <div className="markdown-surface__meta">
-                  <span>RELEASE 4.6.0 CAPABILITIES</span>
-                  <span>docs / elixir call graph</span>
-                </div>
-                <div className="markdown-surface__body">
-                  <ReactMarkdown>{markdownPreview}</ReactMarkdown>
+
+              <div className="demo-pane">
+                <div className="markdown-surface">
+                  <div className="markdown-surface__meta">
+                    <span>Release 4.6.0 capabilities</span>
+                    <span>docs: elixir graph and isolation</span>
+                  </div>
+                  <div className="markdown-surface__body">
+                    <ReactMarkdown>{markdownPreview}</ReactMarkdown>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-          <div className="slide-anchor">
-            <span>interactive terminal / elixir test impact / markdown preview</span>
-            <span>ast-bro test blast radius</span>
-          </div>
         </section>
 
-        <section
-          id="slide-system"
-          ref={(element) => {
-            sectionRefs.current[6] = element
-          }}
-          data-slide="6"
-          className={`slide ${current === 6 ? 'is-active' : ''}`}
-        >
-          <div className="slide-frame">
-            <div className="section-heading">
-              <p className="eyebrow">SYSTEM ARCHITECTURE</p>
-              <h2>TOTAL GRAPH COVERAGE FOR ELIXIR</h2>
+        {/* Section 4: Architecture & Isolation */}
+        <section id="architecture" className="section section--paper-2">
+          <div className="container">
+            <div className="section-head">
+              <h2>Strict language families and agent integrations</h2>
+              <p className="lead">
+                Polyglot boundary enforcement and Pi coding agent installation.
+              </p>
             </div>
             <div className="proof-grid">
-              {proofCards.map((card) => (
-                <article key={card.title} className="proof-card">
-                  <p className="proof-card__title">{card.title}</p>
-                  <p className="proof-card__body">{card.body}</p>
-                  <span className="proof-card__meta">{card.meta}</span>
+              {isolationSignals.map((item) => (
+                <article key={item.tag} className="proof-card">
+                  <h3 className="proof-card__title">{item.title}</h3>
+                  <p className="proof-card__body">{item.body}</p>
+                  <div className="signal-card__footer">
+                    <span className="signal-card__tag">{item.tag}</span>
+                    <span className="proof-card__meta">{item.coord}</span>
+                  </div>
                 </article>
               ))}
             </div>
             <div className="summary-strip">
-              <span>elixir deps</span>
-              <span>elixir callers</span>
-              <span>exunit impact</span>
+              <span>elixir graph</span>
+              <span>exunit test callers</span>
               <span>language families</span>
-              <span>v4.6.0 release</span>
+              <span>pi agent target</span>
+              <span>v4.6.0</span>
             </div>
-          </div>
-          <div className="slide-anchor">
-            <span>elixir OTP graph / exunit test declarations / family boundary isolation</span>
-            <span>ast-bro v4.6.0 architectural guarantees</span>
           </div>
         </section>
 
-        <section
-          id="slide-ask"
-          ref={(element) => {
-            sectionRefs.current[7] = element
-          }}
-          data-slide="7"
-          className={`slide ${current === 7 ? 'is-active' : ''}`}
-        >
-          <div className="slide-frame">
-            <div className="section-heading">
-              <p className="eyebrow">THE ASK</p>
-              <h2>MAP ELIXIR SYSTEMS. AUDIT TEST BLAST RADIUS.</h2>
+        {/* Section 5: Install & Upgrade */}
+        <section id="install" className="section">
+          <div className="container">
+            <div className="section-head section-head--center">
+              <h2>Install ast-bro v4.6.0</h2>
+              <p className="lead">
+                Install through your preferred package manager or upgrade to latest.
+              </p>
             </div>
-            <div className="roadmap-grid">
-              {roadmap.map((item) => (
-                <article key={item.phase} className="roadmap-card">
-                  <span className="roadmap-card__phase">{item.phase}</span>
-                  <p className="roadmap-card__title">{item.title}</p>
-                  <p className="roadmap-card__body">{item.body}</p>
-                </article>
-              ))}
+            <div className="install-grid">
+              <article className="install-card">
+                <span className="install-card__label">npm</span>
+                <code>npm i -g @ast-bro/cli</code>
+              </article>
+              <article className="install-card">
+                <span className="install-card__label">Homebrew</span>
+                <code>brew install aeroxy/tap/ast-bro</code>
+              </article>
+              <article className="install-card">
+                <span className="install-card__label">uv</span>
+                <code>uv tool install ast-bro</code>
+              </article>
             </div>
+
             <div className="closing-panel">
               <p className="closing-panel__quote">
-                Full graph traversals for Elixir. ExUnit tests treated as callers. Strict language boundaries everywhere.
+                Elixir becomes ast-bro 15th language. Full dependency and call graph fidelity.
               </p>
-              <p className="closing-panel__meta">
-                Use: sb impact &lt;module&gt; --mode tests / sb install --target pi /{' '}
-                <a className="chrome-coords--link" href="#v4.5.0">
-                  v4.5.0 archive
-                </a>
-              </p>
+              <div className="closing-panel__archive">
+                <span className="closing-panel__archive-label">Release versions:</span>
+                <div className="closing-panel__links">
+                  <a className="chrome-coords--link" href="#">
+                    v4.7.2 (latest)
+                  </a>
+                  <a className="chrome-coords--link" href="#v4.5.0">
+                    v4.5.0
+                  </a>
+                  <a className="chrome-coords--link" href="#v4.4.0">
+                    v4.4.0
+                  </a>
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="slide-anchor">
-            <span>museum print lower third / centered metadata / controlled negative space</span>
-            <span>ast-bro / v4.6.0 / elixir graph · exunit callers · language isolation · pi</span>
           </div>
         </section>
       </main>
 
-      <footer className="deck-chrome deck-chrome--bottom">
-        <div className="slide-dots" aria-label="Slide navigation">
-          {slideLabels.map((label, index) => (
-            <button
-              key={label}
-              type="button"
-              className={index === current ? 'is-active' : ''}
-              onClick={() => goToSlide(index)}
-              aria-label={`Go to ${label}`}
-            />
-          ))}
-        </div>
-
-        <div className="nav-hint">
-          <span>1-8 jump</span>
-          <span>arrows move</span>
-          <span>{current + 1} / {slideLabels.length}</span>
-        </div>
-
-        <div className="step-controls">
-          <button type="button" onClick={() => goToSlide(current - 1)}>
-            Prev
-          </button>
-          <button type="button" onClick={() => goToSlide(current + 1)}>
-            Next
-          </button>
+      <footer className="site-footer">
+        <div className="container site-footer__inner">
+          <div className="footer-colophon">
+            <div className="brand-name">ast-bro</div>
+            <p className="footer-colophon__text">
+              Fast AST-based code-navigation toolkit for LLM coding agents and developers.
+            </p>
+          </div>
+          <div className="footer-links">
+            <a
+              href="https://github.com/aeroxy/ast-bro"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-link"
+            >
+              GitHub Repository
+            </a>
+            <a
+              href="https://crates.io/crates/ast-bro"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-link"
+            >
+              Crates.io
+            </a>
+            <a
+              href="https://www.npmjs.com/package/@ast-bro/cli"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-link"
+            >
+              npm package
+            </a>
+            <a
+              href="https://pypi.org/project/ast-bro/"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-link"
+            >
+              PyPI package
+            </a>
+          </div>
         </div>
       </footer>
     </div>

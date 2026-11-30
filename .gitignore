@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 /refs
+.agents
+skills-lock.json
+hallmark
+.hallmark
+

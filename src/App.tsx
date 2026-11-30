@@ -1,11 +1,4 @@
 import { useEffect, useState } from 'react'
-import DeckV230 from './decks/DeckV230'
-import DeckV240 from './decks/DeckV240'
-import DeckV300 from './decks/DeckV300'
-import DeckV400 from './decks/DeckV400'
-import DeckV410 from './decks/DeckV410'
-import DeckV420 from './decks/DeckV420'
-import DeckV430 from './decks/DeckV430'
 import DeckV440 from './decks/DeckV440'
 import DeckV450 from './decks/DeckV450'
 import DeckV460 from './decks/DeckV460'
@@ -31,20 +24,6 @@ function App() {
   }, [])
 
   switch (version) {
-    case 'v2.3.0':
-      return <DeckV230 />
-    case 'v2.4.0':
-      return <DeckV240 />
-    case 'v3.0.0':
-      return <DeckV300 />
-    case 'v4.0.0':
-      return <DeckV400 />
-    case 'v4.1.0':
-      return <DeckV410 />
-    case 'v4.2.0':
-      return <DeckV420 />
-    case 'v4.3.0':
-      return <DeckV430 />
     case 'v4.4.0':
       return <DeckV440 />
     case 'v4.5.0':

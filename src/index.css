@@ -1,12 +1,17 @@
+/* Hallmark · shape: workbench · genre: modern-minimal · theme: Console (by request) · redesign: full
+ * hero: Stage · nav: edge-aligned · footer: audit-strip · imagery: the product · signature: interactive terminal demo · console: graphite
+ * axes: dark/grotesk-sans/chromatic-amber · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: H, refined hero density and eliminated all tracked uppercase eyebrows */
+@import url("./tokens.css");
+@import url("./base.css");
+
 :root {
-  --bg: #050505;
-  --gold: #d4af37;
-  --white: #ffffff;
-  --charcoal: #2a2a2a;
-  --font-sans:
-    Inter, Söhne, Montserrat, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono:
-    'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  --bg: var(--color-paper);
+  --gold: var(--color-accent);
+  --white: var(--color-ink);
+  --charcoal: var(--color-rule);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-outlier);
   color-scheme: dark;
   font-family: var(--font-sans);
   font-synthesis: none;
@@ -27,14 +32,16 @@ body,
 }
 
 html {
-  background: var(--bg);
+  background: var(--color-paper);
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
-  background: var(--bg);
-  overflow-x: hidden;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  overflow-x: clip;
 }
 
 button,
@@ -42,6 +49,11 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 p,
@@ -53,5 +65,5 @@ h3 {
 
 code {
   font-family: var(--font-mono);
-  color: var(--gold);
+  color: var(--color-accent);
 }

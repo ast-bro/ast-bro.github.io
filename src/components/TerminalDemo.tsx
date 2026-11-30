@@ -8,8 +8,8 @@ export type Frame = {
 }
 
 type TerminalDemoProps = {
-  active: boolean
-  runId: number
+  active?: boolean
+  runId?: number
   script?: Frame[]
   meta?: { title: string; subtitle: string }
 }
@@ -66,8 +66,8 @@ const squeezeScript: Frame[] = [
 ]
 
 export function TerminalDemo({
-  active,
-  runId,
+  active = true,
+  runId = 0,
   script,
   meta = { title: 'sb squeeze', subtitle: 'live command output' },
 }: TerminalDemoProps) {
