@@ -162,7 +162,7 @@ export function DeckV470() {
             />
             <div>
               <div className="brand-name">ast-bro</div>
-              <div className="brand-subtitle">Technical Cartography</div>
+              <div className="brand-subtitle">v4.7.2 Archive</div>
             </div>
           </a>
 
@@ -422,16 +422,16 @@ export function DeckV470() {
                 Never re-hash a verified model. Follow every alias to its real definition. Keep incremental caches perfectly faithful.
               </p>
               <div className="closing-panel__archive">
-                <span className="closing-panel__archive-label">Archived releases:</span>
+                <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
+                  <a className="chrome-coords--link" href="#">
+                    v4.8.0 (latest)
+                  </a>
                   <a className="chrome-coords--link" href="#v4.6.0">
                     v4.6.0
                   </a>
                   <a className="chrome-coords--link" href="#v4.5.0">
                     v4.5.0
-                  </a>
-                  <a className="chrome-coords--link" href="#v4.4.0">
-                    v4.4.0
                   </a>
                 </div>
               </div>

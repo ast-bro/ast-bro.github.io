@@ -3,16 +3,16 @@ type VersionPickerProps = {
 }
 
 const VERSIONS = [
-  { value: 'v4.7.2', label: 'v4.7.2 (latest)' },
+  { value: 'v4.8.0', label: 'v4.8.0 (latest)' },
+  { value: 'v4.7.2', label: 'v4.7.2' },
   { value: 'v4.6.0', label: 'v4.6.0' },
   { value: 'v4.5.0', label: 'v4.5.0' },
-  { value: 'v4.4.0', label: 'v4.4.0' },
 ]
 
 export function VersionPicker({ currentVersion }: VersionPickerProps) {
   // Normalize display value
   const matched = VERSIONS.find(v => v.value === currentVersion || v.value.startsWith(currentVersion))
-  const selectedValue = matched ? matched.value : 'v4.7.2'
+  const selectedValue = matched ? matched.value : 'v4.8.0'
 
   return (
     <div className="version-picker" title="Switch deck version">
@@ -25,7 +25,7 @@ export function VersionPicker({ currentVersion }: VersionPickerProps) {
         value={selectedValue}
         onChange={(e) => {
           const val = e.target.value
-          if (val === 'v4.7.2') {
+          if (val === 'v4.8.0') {
             window.location.hash = ''
           } else {
             window.location.hash = val

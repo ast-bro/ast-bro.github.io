@@ -428,13 +428,13 @@ export function DeckV460() {
                 <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
                   <a className="chrome-coords--link" href="#">
-                    v4.7.2 (latest)
+                    v4.8.0 (latest)
+                  </a>
+                  <a className="chrome-coords--link" href="#v4.7.2">
+                    v4.7.2
                   </a>
                   <a className="chrome-coords--link" href="#v4.5.0">
                     v4.5.0
-                  </a>
-                  <a className="chrome-coords--link" href="#v4.4.0">
-                    v4.4.0
                   </a>
                 </div>
               </div>
