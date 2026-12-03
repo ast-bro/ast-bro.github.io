@@ -165,7 +165,7 @@ export function DeckV480() {
             />
             <div>
               <div className="brand-name">ast-bro</div>
-              <div className="brand-subtitle">Technical Cartography</div>
+              <div className="brand-subtitle">v4.8.0 Archive</div>
             </div>
           </a>
 
@@ -426,16 +426,19 @@ export function DeckV480() {
                 Read code across commits. Review what a change touched, what it left behind, and how declarations evolved.
               </p>
               <div className="closing-panel__archive">
-                <span className="closing-panel__archive-label">Archived releases:</span>
+                <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
+                  <a className="chrome-coords--link" href="#">
+                    v4.10.0 (latest)
+                  </a>
+                  <a className="chrome-coords--link" href="#v4.9.0">
+                    v4.9.0
+                  </a>
                   <a className="chrome-coords--link" href="#v4.7.2">
                     v4.7.2
                   </a>
                   <a className="chrome-coords--link" href="#v4.6.0">
                     v4.6.0
-                  </a>
-                  <a className="chrome-coords--link" href="#v4.5.0">
-                    v4.5.0
                   </a>
                 </div>
               </div>
