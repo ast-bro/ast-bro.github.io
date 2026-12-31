@@ -2,7 +2,7 @@ import { ReleaseDeck, type Release } from '../components/ReleaseDeck'
 import diagram from '../diagrams/v4.14.0.mmd'
 
 const release: Release = {
-  version: 'v4.14.2',
+  version: 'v4.14.3',
   title: 'Find callers by type, not just by name',
   lede: 'A session and a socket both have a close(). When the code says which one is the session, ast-bro lists that call as a caller of Session.close and leaves the socket out. On a project the size of VS Code, the first answer now takes 20 seconds instead of 93.',
   metrics: [
@@ -45,7 +45,7 @@ const release: Release = {
   },
   changes: {
     title: 'Better answers in 4.14.0, much faster in 4.14.2',
-    lead: 'The call graph follows types and modules, and it keeps up with very large projects.',
+    lead: 'The call graph follows types and modules, and it keeps up with very large projects. 4.14.3 corrects squeeze.',
     items: [
       {
         title: 'Calls on a value',
@@ -83,6 +83,18 @@ const release: Release = {
         tag: '4.14.2',
         issues: [306],
       },
+      {
+        title: 'Numbers in a squeezed log',
+        body: 'squeeze keeps the zeros in a log, so 0.000412 no longer comes out as 0.412. Numbers read from a squeezed log before 4.14.3 may be wrong.',
+        tag: '4.14.3',
+        issues: [322],
+      },
+      {
+        title: 'Every value reads back',
+        body: 'Text in a log can no longer be mistaken for one of squeeze’s tags. The 16 real logs tried all read back as they were, and 10 of them did not before.',
+        tag: '4.14.3',
+        issues: [323],
+      },
     ],
   },
   table: {
@@ -117,7 +129,7 @@ $ ast-bro callers Session.close     # 4.13.0
 main.py:5     in main.py::stop recv=session  (Ambiguous)
 main.py:6     in main.py::stop recv=socket  (Ambiguous)
 
-$ ast-bro callers Session.close     # 4.14.2
+$ ast-bro callers Session.close     # 4.14.3
 # 1 caller(s) for 'Session.close':
 main.py:5     depth=1 main.py::stop  (Exact)
 `,

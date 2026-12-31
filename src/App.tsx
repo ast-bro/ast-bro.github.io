@@ -20,7 +20,7 @@ import DeckV4140 from './decks/DeckV4140'
 
 // Hash-based routing so archived versions work on any static host
 // (GitHub Pages, Vercel, local) with no server rewrite. `/` shows the
-// latest landing (v4.14.2); archived versions live at `#vX.Y.Z`.
+// latest landing (v4.14.3); archived versions live at `#vX.Y.Z`.
 function readVersion() {
   return window.location.hash.replace(/^#\/?/, '')
 }
@@ -80,6 +80,7 @@ function App() {
     case 'v4.14.0':
     case 'v4.14.1':
     case 'v4.14.2':
+    case 'v4.14.3':
     default:
       return <DeckV4140 />
   }

@@ -542,7 +542,9 @@ function DeckV230() {
               </div>
               <p className="lede lede--narrow">
                 <code>sb squeeze</code> prints the legend first, then the log with
-                every repeat replaced by its tag.
+                every repeat replaced by its tag. Up to 4.14.2 it also cut runs of
+                zeros: <code>0x00001a2f</code> is <code>0x1a2f</code> here, and{' '}
+                <code>0.000412</code> became <code>0.412</code>. 4.14.3 keeps them.
               </p>
               <div className="demo-facts">
                 <article>
