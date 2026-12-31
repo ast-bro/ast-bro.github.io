@@ -12,7 +12,7 @@ Core capabilities include:
 
 - `diff`, `review`: AST declaration diffing across git commits and impact review against the call graph
 - `log`, `blame`: follow declaration history commit-by-commit across renames and file moves
-- `map`, `digest`, `show`: inspect file shape and symbol source across 15 languages without dumping full bodies, with `--rev` support
+- `map`, `digest`, `show`: inspect file shape and symbol source across 16 languages without dumping full bodies, with `--rev` support
 - `surface`: resolve the true public API of a package, crate, or module
 - `deps`, `reverse-deps`, `cycles`, `graph`: inspect file-level dependency graphs with multi-module workspace support
 - `callers`, `callees`: inspect AST-accurate symbol-level call graphs with language-scoped precision (C++ linkage, Go package, Python roots)
@@ -41,6 +41,14 @@ bun install
 bun run dev
 bun run build
 ```
+
+## Adding a Release
+
+1. Add the version to the top of `src/versions.ts` and a case for it in `src/App.tsx`.
+2. Copy `src/decks/DeckV4140.tsx` and fill in the new release. `ReleaseDeck` holds the layout.
+3. Put the diagram of its release notes in `src/diagrams/<version>.mmd`, with an `accTitle` and an `accDescr`. `vite.config.ts` draws it as an SVG at build time, so visitors download no Mermaid and a diagram that does not parse fails the build.
+
+Terminal sessions on a release page are real output, copied from the release notes.
 
 ## Main Project
 

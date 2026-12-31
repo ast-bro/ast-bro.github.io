@@ -1,0 +1,13 @@
+graph TD
+    accTitle: How ast-bro finds the target of s.listen()
+    accDescr: The candidates the caller's imports reach decide first. When there are none, a Go call looks in the caller's own package, unless the receiver names an import.
+    c["s.listen(), several candidates"] --> i{"declared in a file the caller's imports reach?"}
+    i -- "one" --> r["Inferred"]
+    i -- "several" --> a["unresolved, with those candidates"]
+    i -- "none, not Go" --> u["unresolved"]
+    i -- "none, Go" --> n{"does s name an import? (http.Get, chi.NewRouter)"}
+    n -- "yes" --> u
+    n -- "no" --> p{"declared in the caller's own package?"}
+    p -- "one" --> r
+    p -- "several" --> a
+    p -- "none" --> u

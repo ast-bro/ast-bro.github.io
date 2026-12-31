@@ -1,0 +1,11 @@
+graph TD
+    accTitle: How a call on a value is decided
+    accDescr: If the code states the value's type, that type and its bases are searched for the method. If not, a builtin method name stays ambiguous and any other name is matched by name.
+    c["session.close()"] --> t{"does the code state the type of session?"}
+    t -- "yes, a project type" --> m{"does it, or a base, have close?"}
+    m -- "yes" --> e["Exact"]
+    m -- "no" --> a["Ambiguous, all candidates kept"]
+    t -- "yes, a type from outside" --> o["only a method your code added"]
+    t -- "no" --> b{"is it a builtin method name, like is_empty?"}
+    b -- "yes" --> a
+    b -- "no" --> i["matched by name, as before"]

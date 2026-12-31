@@ -1,0 +1,15 @@
+graph TD
+    accTitle: What a bare call in a .c file can reach
+    accDescr: C functions, unless static in another file. A function from a header or from C++ counts when it is no class member and is either outside every namespace or extern C.
+    c["tick(x) in a .c file"] --> k{"what is this tick?"}
+    k -- "a C function" --> s{"static, in another .c file?"}
+    s -- "yes" --> n["not a target"]
+    s -- "no" --> y["a target"]
+    k -- "a function in a .h header" --> h{"in a C++ namespace?"}
+    k -- "a C++ function" --> m{"a member of a class?"}
+    m -- "yes" --> n
+    m -- "no" --> h
+    h -- "no" --> y
+    h -- "yes" --> e{"extern #quot;C#quot;?"}
+    e -- "yes" --> y
+    e -- "no" --> n

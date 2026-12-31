@@ -1,0 +1,15 @@
+graph TD
+    accTitle: What show does with each file, and when nothing matches
+    accDescr: A file is parsed only if it is Markdown or its text holds the name's last part. When nothing matches, files that hold a word near the name are parsed and the nearest names are suggested.
+    f["each file under the target"] --> md{"Markdown?"}
+    md -- "yes" --> p["parsed"]
+    md -- "no" --> t{"does its text hold the name's last part?"}
+    t -- "yes" --> p
+    t -- "no" --> s["skipped, still counted as searched"]
+    p --> m{"a match anywhere?"}
+    s --> m
+    m -- "yes" --> a["the answer, as before"]
+    m -- "no" --> w{"does a file hold a word near the name?"}
+    w -- "yes" --> n["those files parsed, near names ranked"]
+    n --> r["exit 2 with Did you mean …?"]
+    w -- "no" --> g["exit 2 with the usual hint"]

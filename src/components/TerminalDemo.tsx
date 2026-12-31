@@ -107,6 +107,7 @@ export function TerminalDemo({
         className="demo-terminal"
         rows={18}
         cols={76}
+        autoResize
         cursorBlink
         onData={() => {}}
         onReady={() => setReady(true)}

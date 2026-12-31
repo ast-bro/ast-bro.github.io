@@ -13,10 +13,14 @@ import DeckV470 from './decks/DeckV470'
 import DeckV480 from './decks/DeckV480'
 import DeckV490 from './decks/DeckV490'
 import DeckV4100 from './decks/DeckV4100'
+import DeckV4110 from './decks/DeckV4110'
+import DeckV4120 from './decks/DeckV4120'
+import DeckV4130 from './decks/DeckV4130'
+import DeckV4140 from './decks/DeckV4140'
 
 // Hash-based routing so archived versions work on any static host
 // (GitHub Pages, Vercel, local) with no server rewrite. `/` shows the
-// latest landing (v4.10.0); archived versions live at `#vX.Y.Z`.
+// latest landing (v4.14.2); archived versions live at `#vX.Y.Z`.
 function readVersion() {
   return window.location.hash.replace(/^#\/?/, '')
 }
@@ -26,7 +30,10 @@ function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      setVersion(readVersion())
+      const next = readVersion()
+      // A menu link (`#install`) goes to a section of the page shown.
+      if (next && !/^v\d/.test(next)) return
+      setVersion(next)
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
     window.addEventListener('hashchange', onHashChange)
@@ -63,8 +70,18 @@ function App() {
     case 'v4.9.0':
       return <DeckV490 />
     case 'v4.10.0':
-    default:
       return <DeckV4100 />
+    case 'v4.11.0':
+      return <DeckV4110 />
+    case 'v4.12.0':
+      return <DeckV4120 />
+    case 'v4.13.0':
+      return <DeckV4130 />
+    case 'v4.14.0':
+    case 'v4.14.1':
+    case 'v4.14.2':
+    default:
+      return <DeckV4140 />
   }
 }
 
