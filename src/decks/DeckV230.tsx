@@ -5,17 +5,17 @@ import { TerminalDemo } from '../components/TerminalDemo'
 import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
-const slideLabels = ['Overview', 'Video', 'Terrain', 'Pipeline', 'Demo', 'System', 'Ask']
+const slideLabels = ['Overview', 'Video', 'Terrain', 'Pipeline', 'Demo', 'System', 'Use']
 
 const terrainSignals = [
   {
     title: 'Repeated Text Wastes Context',
-    body: 'Long logs, documents, and code excerpts often spend most of their bytes re-stating structure, labels, and near-identical line skeletons.',
+    body: 'Long logs often spend most of their bytes re-stating structure, labels, and near-identical line skeletons.',
     coord: 'src/lib.rs L73-L78',
   },
   {
-    title: 'The Command Surface Is Honest',
-    body: 'sb squeeze works well on repeated logs, documents, and code excerpts when the goal is to keep structure while shrinking the payload.',
+    title: 'For Logs and Text, Not Code',
+    body: 'sb squeeze is made for repetitive logs and text. For source code, map, digest and show already leave out what you do not need.',
     coord: 'src/lib.rs L73-L89',
   },
   {
@@ -59,7 +59,7 @@ const pipelineStages = [
   {
     tag: 'xN',
     title: 'Dedup Floor',
-    body: 'Consecutive duplicates collapse into counts while preserving exact replay semantics.',
+    body: 'Consecutive duplicates collapse into counts such as x12.',
     coord: 'src/squeeze/mod.rs L552-L575',
   },
 ]
@@ -84,24 +84,6 @@ const proofCards = [
     title: 'JSON Contract',
     body: 'ast-bro.squeeze.v1 exposes raw_bytes, squeezed_bytes, legend, and emitted body in one auditable envelope.',
     meta: 'src/squeeze/render.rs L231-L277',
-  },
-]
-
-const roadmap = [
-  {
-    phase: 'NOW',
-    title: 'Story Deck',
-    body: 'Sell the command as a premium engineering surface, not a hidden utility.',
-  },
-  {
-    phase: 'WEEKS',
-    title: 'Productized Command',
-    body: 'Land src/squeeze/mod.rs, CLI wiring, MCP hooks, and renderers against the brief.',
-  },
-  {
-    phase: 'MONTHS',
-    title: 'Operational Habit',
-    body: 'Make “squeeze before sharing big text” the default workflow for humans and agents.',
   },
 ]
 
@@ -167,11 +149,11 @@ $ sb squeeze focus.log
 
 const markdownPreview = `## sb squeeze
 
-Turn long logs, documents, or code excerpts into a smaller result without throwing away the structure that helps people read it later.
+Turn long logs and text into a smaller result without throwing away the structure that helps people read it later.
 
 - reversible legend for repeated timestamps, tags, and line shapes
 - raw fallback when the compressed form is not actually smaller
-- readable surfaces for terminal demos, agent JSON, and docs-style summaries
+- text output by default, \`ast-bro.squeeze.v1\` with \`--json\`
 
 ### sample summary
 
@@ -364,8 +346,7 @@ function DeckV230() {
                 <span>KEEP THE SIGNAL.</span>
               </h1>
               <p className="lede">
-                <code>sb squeeze</code> helps ast-bro turn long logs, documents,
-                or code excerpts into a smaller, easier-to-share result with a
+                <code>sb squeeze</code> helps ast-bro turn long logs and text into a smaller, easier-to-share result with a
                 reversible legend, so people and agents can keep the useful
                 parts without losing the structure.
               </p>
@@ -410,7 +391,6 @@ function DeckV230() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>code territory / lower-third museum anchor</span>
             <span>sb squeeze / repeated text compression / reversible legend</span>
           </div>
         </section>
@@ -442,7 +422,6 @@ function DeckV230() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>release broadcast / direct capability proof</span>
             <span>ast-bro 2.3.0 / sb squeeze demo</span>
           </div>
         </section>
@@ -495,7 +474,6 @@ function DeckV230() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>territory reading / data integrity / real symbols only</span>
             <span>src/squeeze/render.rs / raw fallback</span>
           </div>
         </section>
@@ -544,7 +522,7 @@ function DeckV230() {
           </div>
           <div className="slide-anchor">
             <span>src/squeeze/mod.rs / pure API / deterministic tags</span>
-            <span>compress once / replay exactly / no fake token math</span>
+            <span>same input / same output</span>
           </div>
         </section>
 
@@ -560,25 +538,24 @@ function DeckV230() {
             <div className="demo-copy">
               <div className="section-heading section-heading--tight">
                 <p className="eyebrow">LIVE OUTPUT</p>
-                <h2>SHOW THE COMMAND LIKE A PRODUCT, NOT A SHELL HACK.</h2>
+                <h2>2.6KB OF LOG, DOWN TO 691B.</h2>
               </div>
               <p className="lede lede--narrow">
-                This slide shows how <code>sb squeeze</code> can be presented in a
-                live demo, a structured result view, and a docs-style summary
-                without changing the core output.
+                <code>sb squeeze</code> prints the legend first, then the log with
+                every repeat replaced by its tag.
               </p>
               <div className="demo-facts">
                 <article>
-                  <span className="demo-facts__value">Text + JSON + markdown</span>
-                  <p>One output story for demos, agents, and docs-friendly summaries.</p>
+                  <span className="demo-facts__value">Text or JSON</span>
+                  <p>Text by default, ast-bro.squeeze.v1 with --json.</p>
                 </article>
                 <article>
-                  <span className="demo-facts__value">Embedded terminal</span>
-                  <p>Show the command output directly, without turning the slide into a fake desktop screenshot.</p>
+                  <span className="demo-facts__value">A slice of a file</span>
+                  <p>Add a line range such as 140:220 to squeeze only those lines.</p>
                 </article>
                 <article>
-                  <span className="demo-facts__value">Readable handoff</span>
-                  <p>The same result can be shown live, summarized, and dropped into docs or issues.</p>
+                  <span className="demo-facts__value">Raw on request</span>
+                  <p>--raw prints the lines as they are, to compare with the squeezed output.</p>
                 </article>
               </div>
             </div>
@@ -609,7 +586,6 @@ function DeckV230() {
               <article className="markdown-surface">
                 <div className="markdown-surface__meta">
                   <span>Docs View</span>
-                  <span>markdown renderer / summary surface</span>
                 </div>
                 <div className="markdown-surface__body">
                   <ReactMarkdown>{markdownPreview}</ReactMarkdown>
@@ -618,8 +594,7 @@ function DeckV230() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>embedded terminal / docs summary / structured output</span>
-            <span>one command / multiple readable surfaces</span>
+            <span>sb squeeze / text or JSON</span>
           </div>
         </section>
 
@@ -634,7 +609,7 @@ function DeckV230() {
           <div className="slide-frame">
             <div className="section-heading">
               <p className="eyebrow">THE SYSTEM</p>
-              <h2>WHY THIS LANDING FEELS LEGIT.</h2>
+              <h2>ONE COMMAND, FROM THE TERMINAL OR AN AGENT.</h2>
             </div>
             <div className="proof-grid">
               {proofCards.map((card) => (
@@ -647,16 +622,15 @@ function DeckV230() {
             </div>
 
             <div className="stack-strip">
-              <span>bun</span>
-              <span>vite</span>
-              <span>react</span>
-              <span>markdown summary</span>
-              <span>vercel static deploy</span>
+              <span>sb squeeze</span>
+              <span>--json</span>
+              <span>--raw</span>
+              <span>mcp squeeze</span>
+              <span>ast-bro.squeeze.v1</span>
             </div>
           </div>
           <div className="slide-anchor">
-            <span>legit build process / fast local dev / clean deploy path</span>
-            <span>bun install / vite build / vercel ship</span>
+            <span>CLI / MCP / JSON</span>
           </div>
         </section>
 
@@ -670,17 +644,8 @@ function DeckV230() {
         >
           <div className="slide-frame">
             <div className="section-heading">
-              <p className="eyebrow">THE ASK</p>
-              <h2>LET AST-BRO SPEAK LIKE A PREMIUM ENGINEERING TOOL.</h2>
-            </div>
-            <div className="roadmap-grid">
-              {roadmap.map((item) => (
-                <article key={item.phase} className="roadmap-card">
-                  <span className="roadmap-card__phase">{item.phase}</span>
-                  <p className="roadmap-card__title">{item.title}</p>
-                  <p className="roadmap-card__body">{item.body}</p>
-                </article>
-              ))}
+              <p className="eyebrow">TRY IT</p>
+              <h2>SQUEEZE BEFORE YOU SHARE.</h2>
             </div>
             <div className="closing-panel">
               <p className="closing-panel__quote">
@@ -688,12 +653,11 @@ function DeckV230() {
                 to share.
               </p>
               <p className="closing-panel__meta">
-                Use: sb squeeze &lt;file&gt; [range] on logs, documents, or code / add --json for agents / add --raw to compare output
+                Use: sb squeeze &lt;file&gt; [range] on logs or text / add --json for agents / add --raw to compare output
               </p>
             </div>
           </div>
           <div className="slide-anchor">
-            <span>museum print lower third / centered metadata / controlled negative space</span>
             <span>ast-bro / squeeze / v2.3.0</span>
           </div>
         </section>

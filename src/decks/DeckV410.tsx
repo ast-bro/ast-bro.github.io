@@ -604,7 +604,6 @@ function DeckV410() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>interactive terminal / multi-target glob / markdown preview</span>
             <span>ast-bro show across multiple files</span>
           </div>
         </section>
@@ -680,7 +679,6 @@ function DeckV410() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>museum print lower third / centered metadata / controlled negative space</span>
             <span>ast-bro / v4.1.0 / multi-show · deduplication · path repair · frontmatter</span>
           </div>
         </section>

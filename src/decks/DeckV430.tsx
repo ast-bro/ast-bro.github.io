@@ -603,7 +603,6 @@ function DeckV430() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>interactive terminal / search with byte offsets / markdown preview</span>
             <span>ast-bro declaration search in action</span>
           </div>
         </section>
@@ -679,7 +678,6 @@ function DeckV430() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>museum print lower third / centered metadata / controlled negative space</span>
             <span>ast-bro / v4.3.0 / windows x64 · two-phase search · frontier_truncated</span>
           </div>
         </section>

@@ -598,7 +598,6 @@ function DeckV420() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>interactive terminal / Go multi-module deps / markdown preview</span>
             <span>ast-bro deps in Go workspaces</span>
           </div>
         </section>
@@ -674,7 +673,6 @@ function DeckV420() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>museum print lower third / centered metadata / controlled negative space</span>
             <span>ast-bro / v4.2.0 / multi-module go · candidate ranking · SuffixIndex</span>
           </div>
         </section>

@@ -439,7 +439,6 @@ function DeckV400() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>code territory / lower-third museum anchor</span>
             <span>map+digest unified / exact totals / fail-fast validation / native mcp errors</span>
           </div>
         </section>
@@ -682,7 +681,6 @@ function DeckV400() {
               <article className="markdown-surface">
                 <div className="markdown-surface__meta">
                   <span>Docs View</span>
-                  <span>markdown renderer / summary surface</span>
                 </div>
                 <div className="markdown-surface__body">
                   <ReactMarkdown>{markdownPreview}</ReactMarkdown>
@@ -691,7 +689,6 @@ function DeckV400() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>embedded terminal / docs summary / structured output</span>
             <span>walk full / trim display / total never lies</span>
           </div>
         </section>
@@ -771,7 +768,6 @@ function DeckV400() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>museum print lower third / centered metadata / controlled negative space</span>
             <span>ast-bro / v4.0.0 / map+digest · exact totals · fail-fast · isError</span>
           </div>
         </section>

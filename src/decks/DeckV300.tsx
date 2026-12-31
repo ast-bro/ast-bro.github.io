@@ -449,7 +449,6 @@ function DeckV300() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>code territory / lower-third museum anchor</span>
             <span>sb impact / sb context / show-by-default</span>
           </div>
         </section>
@@ -697,7 +696,6 @@ function DeckV300() {
               <article className="markdown-surface">
                 <div className="markdown-surface__meta">
                   <span>Docs View</span>
-                  <span>markdown renderer / summary surface</span>
                 </div>
                 <div className="markdown-surface__body">
                   <ReactMarkdown>{markdownPreview}</ReactMarkdown>
@@ -706,7 +704,6 @@ function DeckV300() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>embedded terminal / docs summary / structured output</span>
             <span>one command / full blast radius / test-aware</span>
           </div>
         </section>
@@ -786,7 +783,6 @@ function DeckV300() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>museum print lower third / centered metadata / controlled negative space</span>
             <span>ast-bro / v3.0.0 / impact · context · filters</span>
           </div>
         </section>

@@ -99,7 +99,7 @@ const proofCards = [
   },
   {
     title: 'Honest Fallbacks',
-    body: 'A broken call chain reports the gap and shows endpoints rather than inventing a path, matching ast-bro’s no-fake-data stance.',
+    body: 'A broken call chain reports the gap and shows endpoints rather than inventing a path.',
     meta: 'src/calls/trace.rs',
   },
   {
@@ -429,7 +429,6 @@ function DeckV240() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>code territory / lower-third museum anchor</span>
             <span>sb trace / live graph cache / inline search filters</span>
           </div>
         </section>
@@ -461,7 +460,6 @@ function DeckV240() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>release intro / direct capability proof</span>
             <span>ast-bro v2.4.0 / trace · live cache · inline filters</span>
           </div>
         </section>
@@ -667,7 +665,6 @@ function DeckV240() {
               <article className="markdown-surface">
                 <div className="markdown-surface__meta">
                   <span>Docs View</span>
-                  <span>markdown renderer / summary surface</span>
                 </div>
                 <div className="markdown-surface__body">
                   <ReactMarkdown>{markdownPreview}</ReactMarkdown>
@@ -676,7 +673,6 @@ function DeckV240() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>embedded terminal / docs summary / structured output</span>
             <span>one command / shortest path / inlined hops</span>
           </div>
         </section>
@@ -753,7 +749,6 @@ function DeckV240() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>museum print lower third / centered metadata / controlled negative space</span>
             <span>ast-bro / trace / v2.4.0</span>
           </div>
         </section>
