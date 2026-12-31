@@ -360,12 +360,12 @@ function DeckV430() {
         <div className="header-actions">
           <VersionPicker currentVersion="v4.3.0" />
           <a
-            className="chrome-coords chrome-coords--link"
+            className="btn btn--secondary btn--sm"
             href="https://github.com/aeroxy/ast-bro"
             target="_blank"
             rel="noreferrer"
           >
-            https://github.com/aeroxy/ast-bro
+            GitHub
           </a>
         </div>
       </header>
@@ -403,7 +403,7 @@ function DeckV430() {
                   <span className="metric-label">declaration-based chunks</span>
                 </article>
                 <article className="metric-card">
-                  <span className="metric-value">frontier_truncated</span>
+                  <span className="metric-value">frontier_<wbr />truncated</span>
                   <span className="metric-label">no silent depth truncation</span>
                 </article>
               </div>

@@ -337,12 +337,12 @@ function DeckV230() {
         <div className="header-actions">
           <VersionPicker currentVersion="v2.3.0" />
           <a
-            className="chrome-coords chrome-coords--link"
+            className="btn btn--secondary btn--sm"
             href="https://github.com/aeroxy/ast-bro"
             target="_blank"
             rel="noreferrer"
           >
-            https://github.com/aeroxy/ast-bro
+            GitHub
           </a>
         </div>
       </header>
