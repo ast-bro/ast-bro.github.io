@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const slideLabels = ['Overview', 'Video', 'Trace', 'Cache', 'Search', 'Demo', 'System', 'Ask']
@@ -141,50 +142,51 @@ const ambientNodes = [
   { x: '86%', y: '34%', size: 'sm' },
 ]
 
-const traceScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb trace run_search render_results\x1b[0m\r\n',
-  },
-  { delay: 420, text: '\r\n' },
-  {
-    delay: 300,
-    text: '\x1b[38;5;108m# trace: run_search → render_results   3 hops\x1b[0m\r\n',
-  },
-  { delay: 320, text: '\r\n' },
-  { delay: 200, text: '\x1b[38;5;250m## path:\x1b[0m\r\n' },
-  {
-    delay: 260,
-    text: '\x1b[38;5;110m1. src/search/query.rs::run_search\x1b[0m  src/search/query.rs:42  [function]\r\n',
-  },
-  { delay: 160, text: '       pub fn run_search(raw: &str) -> Vec<Hit> {\r\n' },
-  { delay: 160, text: '           let q = parse_query(raw);\r\n' },
-  { delay: 160, text: '           let hits = hybrid_retrieve(&q);\r\n' },
-  { delay: 160, text: '           render_results(&hits)\r\n' },
-  { delay: 160, text: '       }\r\n' },
-  {
-    delay: 260,
-    text: '\x1b[38;5;110m2. src/search/retrieve.rs::hybrid_retrieve\x1b[0m  src/search/retrieve.rs:88  [function]\r\n',
-  },
-  { delay: 160, text: '       pub fn hybrid_retrieve(q: &Query) -> Vec<Hit> {\r\n' },
-  { delay: 160, text: '           let dense = vector_scan(q);\r\n' },
-  { delay: 160, text: '           merge(dense, bm25_scan(q))\r\n' },
-  { delay: 160, text: '       }\r\n' },
-  {
-    delay: 260,
-    text: '\x1b[38;5;110m3. src/search/render.rs::render_results\x1b[0m  src/search/render.rs:12  [function]\r\n',
-  },
-  { delay: 160, text: '       pub fn render_results(hits: &[Hit]) -> String { ... }\r\n' },
-  { delay: 420, text: '\r\n' },
-  {
-    delay: 320,
-    text: '\x1b[38;5;179m# 3 hops resolved, each body inlined (ast-bro.trace.v1)\x1b[0m\r\n',
-  },
-  {
-    delay: 320,
-    text: '\x1b[38;5;250m# broken chains fall back to endpoints + sibling callables\x1b[0m\r\n',
-  },
-]
+const traceScript = toScript(`
+$ sb trace resolve_alpha symbol_query_re
+# trace: resolve_alpha → symbol_query_re   (2 hops)
+1. src/search/fusion.rs::resolve_alpha  src/search/fusion.rs:54  [function]
+       pub fn resolve_alpha(query: &str, alpha: Option<f32>) -> f32 {
+           match alpha {
+               Some(a) => a,
+               None => {
+                   if is_symbol_query(query) {
+                       ALPHA_SYMBOL
+                   } else {
+                       ALPHA_NL
+                   }
+               }
+           }
+       }
+
+   ↓ call (line 58)
+2. src/search/fusion.rs::is_symbol_query  src/search/fusion.rs:46  [function]  [Exact]
+       pub fn is_symbol_query(query: &str) -> bool {
+           symbol_query_re().is_match(query.trim())
+       }
+
+   ↓ call (line 47)
+3. src/search/fusion.rs::symbol_query_re  src/search/fusion.rs:23  [function]  [Exact]
+       fn symbol_query_re() -> &'static Regex {
+           static RE: OnceLock<Regex> = OnceLock::new();
+           RE.get_or_init(|| {
+               // Rust raw strings don't honour \`\\\` line continuation like Python does;
+               // build the alternation by concatenation so each branch stays readable.
+               let pattern = concat!(
+                   "^(?:",
+                   r"[A-Za-z_][A-Za-z0-9_]*(?:(?:::|\\\\|->|\\.)[A-Za-z_][A-Za-z0-9_]*)+", // namespace-qualified
+                   "|",
+                   r"_[A-Za-z0-9_]*", // leading underscore
+                   "|",
+                   r"[A-Za-z][A-Za-z0-9]*[A-Z_][A-Za-z0-9_]*", // contains uppercase or underscore
+                   "|",
+                   r"[A-Z][A-Za-z0-9]*", // starts with uppercase
+                   ")$",
+               );
+               Regex::new(pattern).expect("symbol_query_re")
+           })
+       }
+`)
 
 const markdownPreview = `## sb trace
 
@@ -196,9 +198,9 @@ Compute the shortest static call path between two symbols and inline each hop’
 
 ### sample trace
 
-\`from\`: run_search
-\`to\`: render_results
-\`hops\`: 3
+\`from\`: resolve_alpha
+\`to\`: symbol_query_re
+\`hops\`: 2
 \`emitted\`: path
 `
 
@@ -505,7 +507,7 @@ function DeckV240() {
                 <div className="coord-stack">
                   <span>sb trace &lt;FROM&gt; &lt;TO&gt; [root]</span>
                   <span>src/calls/trace.rs</span>
-                  <span>src/mcp/tools.rs trace()</span>
+                  <span>src/mcp/tools.rs run_trace</span>
                   <span>--depth N / --rebuild / --json</span>
                 </div>
               </div>
@@ -645,12 +647,12 @@ function DeckV240() {
                 active={current === 5}
                 runId={demoRunId}
                 script={traceScript}
-                meta={{ title: 'sb trace', subtitle: 'live command output' }}
+                meta={{ title: 'sb trace', subtitle: 'recorded with 2.4.0' }}
               />
               <div className="demo-summary">
                 <article className="summary-card">
                   <span className="summary-card__label">Path</span>
-                  <strong>3 hops resolved</strong>
+                  <strong>2 hops resolved</strong>
                 </article>
                 <article className="summary-card">
                   <span className="summary-card__label">Bodies</span>

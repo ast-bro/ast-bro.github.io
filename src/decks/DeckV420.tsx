@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const slideLabels = ['Overview', 'Discovery', 'Ranking', 'Indexer', 'Testing', 'Demo', 'System', 'Ask']
@@ -23,12 +24,12 @@ const discoveryFeatures = [
     tag: 'nested',
     title: 'Nested Module Isolation',
     body: 'Nested modules inside subdirectories are no longer shadowed by parent modules, ensuring correct local package scoping for every Go file.',
-    coord: 'src/deps/manifest.rs SuffixIndex',
+    coord: 'src/deps/resolver/resolve.rs resolve',
   },
   {
     tag: 'manifest',
     title: 'Direct Module Registration',
-    body: 'Discovered modules register module path, file root, and package declarations directly into the persistent graph index.',
+    body: 'Each module path and its folder go straight into the index that import resolution reads.',
     coord: 'src/deps/resolver/build.rs SuffixIndex.go_modules',
   },
 ]
@@ -38,31 +39,31 @@ const rankingPipeline = [
     tag: '1',
     title: 'Parse Import Statement',
     body: 'ast-bro extracts raw import specifiers (e.g. "github.com/org/repo/services/auth/pkg/jwt") from Go source files.',
-    meta: 'src/adapters/go.rs extract_imports',
+    meta: 'src/deps/extract.rs extract_go',
   },
   {
     tag: '2',
     title: 'Identify Candidate Modules',
     body: 'The resolver queries all registered go.mod modules whose module prefixes match the beginning of the import path.',
-    meta: 'src/deps/resolver/resolve.rs find_candidates',
+    meta: 'src/deps/resolver/resolve.rs resolve',
   },
   {
     tag: '3',
     title: 'Evaluate Directory Depth',
-    body: 'Candidates are scored by enclosing directory depth. A closer, deeper sub-module matches before a shallower root module.',
-    meta: 'src/deps/resolver/resolve.rs score_depth',
+    body: 'The module whose folder holds the importing file wins first, the deepest one when several do.',
+    meta: 'src/deps/resolver/resolve.rs resolve',
   },
   {
     tag: '4',
     title: 'Prefix Length & Path Closeness',
-    body: 'Ties are broken by prefix length specificity and filesystem path closeness to the calling file, yielding the exact intended package.',
-    meta: 'src/deps/resolver/resolve.rs rank_candidates',
+    body: 'After that, the longest module path wins, then the copy closest to the importing file.',
+    meta: 'src/deps/resolver/resolve.rs shared_leading_segments',
   },
   {
     tag: '5',
     title: 'Link Dependency Edge',
-    body: 'The resolved target file is linked as an Exact internal dependency edge, keeping external third-party imports properly segregated.',
-    meta: 'src/deps/resolver/resolve.rs link_dep',
+    body: 'The package folder found for the import becomes the dependency edge. An import no module matches stays external.',
+    meta: 'src/deps/resolver/resolve.rs find_dir_file',
   },
 ]
 
@@ -76,20 +77,20 @@ const indexerSignals = [
   {
     tag: 'direct',
     title: 'SuffixIndex.go_modules',
-    body: 'Go module tracking is integrated directly into SuffixIndex alongside language file indexes, sharing unified cache invalidation.',
-    coord: 'src/deps/manifest.rs',
+    body: 'Go modules are collected in the walk that indexes the files, sorted longest module path first.',
+    coord: 'src/deps/resolver/build.rs SuffixIndex',
   },
   {
     tag: 'stateless',
     title: 'Stateless Import Resolution',
-    body: 'Resolution functions accept immutable references to SuffixIndex, making parallel dependency resolution thread-safe and fast.',
+    body: 'Resolving an import only reads the index, so files are resolved in parallel.',
     coord: 'src/deps/resolver/resolve.rs',
   },
   {
-    tag: 'memory',
-    title: 'Reduced Memory Footprint',
-    body: 'By eliminating intermediate duplicate module representations, memory overhead during full-repo dependency indexing drops significantly.',
-    coord: 'src/deps/graph.rs',
+    tag: 'cost',
+    title: 'Measured Cost',
+    body: 'One module with 1,500 files and 4,500 imports takes 0.19 s, as before. Eleven nested modules with every candidate missing went from 0.09 to 0.58 s.',
+    coord: 'src/deps/resolver/resolve.rs find_dir_file',
   },
 ]
 
@@ -97,26 +98,26 @@ const testingSignals = [
   {
     tag: 'matrix',
     title: 'GitHub Actions Matrix CI',
-    body: 'Introduced .github/workflows/tests.yml running the full test suite across macOS (arm64/x64) and Ubuntu Linux environments.',
+    body: 'Introduced .github/workflows/tests.yml, running the full test suite on macOS and Ubuntu for every pull request.',
     coord: '.github/workflows/tests.yml',
   },
   {
     tag: 'complex',
     title: 'Multi-Module Layout E2E',
-    body: 'End-to-end tests validate deep multi-module structures, root vs nested package overlaps, and circular workspace imports.',
-    coord: 'tests/deps_go_multimodule.rs',
+    body: 'End-to-end tests cover a nested module that wins over its parent, and a sibling module that declares a longer path.',
+    coord: 'tests/deps_e2e.rs',
   },
   {
-    tag: 'reproducible',
-    title: 'Deterministic Resolution Order',
-    body: 'Tests confirm candidate rankings produce identical dependency graphs regardless of operating system directory iteration order.',
-    coord: 'tests/graph_e2e.rs',
+    tag: 'copies',
+    title: 'Copies Stay Apart',
+    body: 'When one module exists twice in a repository, an import resolves inside the copy that holds the importer.',
+    coord: 'tests/deps_e2e.rs go_duplicate_module_resolves_within_the_importers_copy',
   },
   {
-    tag: 'guard',
-    title: 'Regression Guards',
-    body: 'Guard tests ensure future language adapters cannot re-introduce single-root manifest assumptions.',
-    coord: 'tests/manifest_guards.rs',
+    tag: 'root',
+    title: 'Root Packages Resolve',
+    body: 'An import of the module path itself reaches the code that sits next to go.mod.',
+    coord: 'tests/deps_e2e.rs go_import_of_the_module_root_package_resolves',
   },
 ]
 
@@ -134,7 +135,7 @@ const proofCards = [
   {
     title: 'Direct SuffixIndex Integration',
     body: 'Cleaned up resolution struct by storing go_modules directly inside SuffixIndex.',
-    meta: 'src/deps/manifest.rs',
+    meta: 'src/deps/resolver/build.rs',
   },
   {
     title: 'Cross-Platform CI Validation',
@@ -171,38 +172,24 @@ const ambientNodes = [
   { x: '86%', y: '34%', size: 'sm' },
 ]
 
-const goScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb deps services/auth/cmd/main.go\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;250m# dependencies for services/auth/cmd/main.go (4):\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  services/auth/pkg/token/jwt.go       \x1b[38;5;110m(module: example.com/auth)\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  services/auth/internal/store/db.go   \x1b[38;5;110m(module: example.com/auth)\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  shared/pkg/telemetry/tracer.go       \x1b[38;5;110m(module: example.com/shared)\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  [external] github.com/golang-jwt/jwt/v5\r\n',
-  },
-  { delay: 320, text: '\r\n' },
-  {
-    delay: 260,
-    text: '\x1b[38;5;179m# resolved 3 internal packages across 2 modules; 1 external import\x1b[0m\r\n',
-  },
-]
+const goScript = toScript(`
+$ sb deps services/auth/cmd/main.go    # 4.1.0
+services/auth/cmd/main.go
+
+# 3 unresolved imports:
+  [external] example.com/auth/token
+  [external] example.com/shared/telemetry
+  [external] github.com/golang-jwt/jwt/v5
+
+$ sb deps services/auth/cmd/main.go    # 4.2.0
+services/auth/cmd/main.go
+  services/auth/token/token.go (import)
+  shared/telemetry/telemetry.go (import)
+    services/auth/store/store.go (import)
+
+# 1 unresolved import:
+  [external] github.com/golang-jwt/jwt/v5
+`)
 
 const markdownPreview = `## Go Multi-Module Workspaces
 
@@ -533,7 +520,7 @@ function DeckV420() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>SuffixIndex.go_modules / stateless resolution / memory reduction</span>
+            <span>SuffixIndex.go_modules / stateless resolution / measured cost</span>
             <span>leaner graph engine architecture</span>
           </div>
         </section>
@@ -564,7 +551,7 @@ function DeckV420() {
           </div>
           <div className="slide-anchor">
             <span>GitHub Actions matrix / macOS + Ubuntu / complex Go workspace fixtures</span>
-            <span>bulletproof cross-platform reliability</span>
+            <span>tests on every pull request</span>
           </div>
         </section>
 
@@ -593,7 +580,7 @@ function DeckV420() {
                   script={goScript}
                   meta={{
                     title: 'ast-bro deps',
-                    subtitle: 'Go workspace resolution',
+                    subtitle: 'a small sample project',
                   }}
                 />
               </div>

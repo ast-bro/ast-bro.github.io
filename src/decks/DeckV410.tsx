@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const slideLabels = ['Overview', 'Show', 'Deduplication', 'Repair', 'Coverage', 'Demo', 'System', 'Ask']
@@ -10,20 +11,20 @@ const showFeatures = [
   {
     tag: 'multi',
     title: 'Multi-Target & Directory Show',
-    body: 'sb show now accepts directories, multiple files, and globs in one command. Passing multiple targets queries them in parallel and stitches results cleanly.',
+    body: 'sb show now accepts directories, multiple files, and globs in one command. The answer says how many files matched and how many were searched.',
     coord: 'src/lib.rs Commands::Show',
   },
   {
     tag: 'glob',
     title: 'Graceful Shell-Expanded Globs',
-    body: 'Unquoted globs expanded by bash/zsh (e.g. sb show src/*.rs symbol) used to crash or misinterpret args. The parser now detects trailing symbol queries across expanded paths.',
-    coord: 'src/lib.rs parse_show_args',
+    body: 'An unquoted glob that bash or zsh expands (sb show src/*.rs symbol) used to have its extra files read as symbol names. Files, directories and symbols are now told apart.',
+    coord: 'src/show.rs partition',
   },
   {
     tag: 'schema',
     title: 'Updated JSON Schema (v2)',
     body: 'ast-bro.show.v2 structures outputs by queried target and file path, providing deterministic symbol lookup results for LLM tools and automated refactoring pipelines.',
-    coord: 'src/core.rs ShowReport',
+    coord: 'src/show.rs render_json',
   },
   {
     tag: 'shebang',
@@ -43,26 +44,26 @@ const deduplicationSteps = [
   {
     tag: '2',
     title: 'Canonical Identity Resolution',
-    body: 'Each candidate path is mapped to its physical filesystem device and inode via file_filter::file_identity(), preventing alias confusion.',
+    body: 'file_filter::file_identity() resolves each path to its canonical form, so src/a, ./src/a and a symlink to it compare as one file.',
     meta: 'src/file_filter.rs file_identity',
   },
   {
     tag: '3',
     title: 'Group & Disambiguate',
     body: 'Paths sharing the same canonical file identity are grouped together, ensuring each underlying file is processed exactly once.',
-    meta: 'src/lib.rs deduplicate_walk_roots',
+    meta: 'src/lib.rs dedup_walk_results',
   },
   {
     tag: '4',
     title: 'Shortest Representation Retained',
     body: 'ast-bro preserves the shortest, cleanest path string (e.g. "src/a.rs" over "./src/a.rs" or absolute prefixes) for legible diagnostics and reports.',
-    meta: 'src/lib.rs select_canonical_repr',
+    meta: 'src/lib.rs dedup_walk_results',
   },
   {
     tag: '5',
     title: 'Safe Structural Rewrites',
     body: 'Zero file corruption during sb run -p ... -r ... --write. Eliminates the duplicate rewrite passes that previously corrupted source files.',
-    meta: 'src/run.rs execute_rewrites',
+    meta: 'src/run/mod.rs rewrite_with_pattern',
   },
 ]
 
@@ -71,25 +72,25 @@ const repairSignals = [
     tag: 'spaces',
     title: 'Unquoted Space Rejoining',
     body: 'When a user or agent passes an unquoted path with spaces (e.g. "my folder/sub" as "my" and "folder/sub"), ast-bro detects consecutive arguments that form a real file.',
-    coord: 'src/path_repair.rs rejoin_spaces',
+    coord: 'src/path_repair.rs rejoined',
   },
   {
-    tag: 'did-you-mean',
-    title: 'Contextual Did-You-Mean Hints',
-    body: 'Typo\'d directory and file names are checked against real siblings using Levenshtein distance, printing actionable "did you mean: ..." hints on stderr.',
-    coord: 'src/path_repair.rs suggest_path',
+    tag: 'elsewhere',
+    title: 'Right Name, Wrong Folder',
+    body: 'When the path is missing but a file of that name exists elsewhere in the repository, the hint says where. Only repairs that check out on disk are offered.',
+    coord: 'src/path_repair.rs elsewhere',
   },
   {
     tag: 'frontmatter',
     title: 'Markdown YAML Frontmatter',
     body: 'Files containing only YAML frontmatter (metadata headers) are now parsed as valid Markdown documents instead of being mapped as completely empty.',
-    coord: 'src/adapters/markdown.rs parse_frontmatter',
+    coord: 'src/adapters/markdown.rs _frontmatter_decl',
   },
   {
     tag: 'exit',
     title: 'Clean Diagnostic Exit Codes',
     body: 'Path repair diagnostics write to stderr with exit code 2, preserving stdout purity for machine parsers and MCP tool callers.',
-    coord: 'src/cli_error.rs handle_error',
+    coord: 'src/cli_error.rs CliError',
   },
 ]
 
@@ -98,24 +99,24 @@ const coverageSignals = [
     tag: 'audit',
     title: 'Scanned File Counter',
     body: 'sb run reports the exact count of scanned files even when 0 pattern matches occur, confirming whether the search scope was actually evaluated.',
-    coord: 'src/run.rs run_pattern_search',
+    coord: 'src/run/cli.rs run',
   },
   {
     tag: 'distinguish',
     title: 'Pattern Absent vs Scope Empty',
-    body: 'Distinguishes between "no instances found in 420 files" and "no files matched the path filter", ending ambiguity in CI check pipelines.',
-    coord: 'src/run.rs format_summary',
+    body: '"no matches for "dbg!($A)" (115 file(s) scanned)" and "no source files processed" are different messages, ending ambiguity in CI check pipelines.',
+    coord: 'src/run/cli.rs run',
   },
   {
-    tag: 'ast-grep',
-    title: 'Metavariable Safety',
-    body: 'Metavariables ($VAR, $$$SPLATS) are validated before running AST traversal, rejecting invalid query syntax before touching filesystem caches.',
-    coord: 'src/run.rs compile_matcher',
+    tag: 'exit',
+    title: 'Exit Codes a Script Can Read',
+    body: 'A valid pattern that matched nothing exits 1, as grep does. A call that could not run, such as a path that does not exist, exits 2.',
+    coord: 'src/run/cli.rs run',
   },
   {
     tag: 'metrics',
     title: 'Deterministic JSON Counts',
-    body: 'JSON reports output {"files_scanned": N, "matches": M}, providing clear programmatic gates for automated agent scripts.',
+    body: 'JSON reports carry files_scanned beside the matches array, so a script can tell a clean result from an empty search.',
     coord: 'ast-bro.run.v1',
   },
 ]
@@ -128,12 +129,12 @@ const proofCards = [
   },
   {
     title: 'Walk Deduplication',
-    body: 'Canonical filesystem identity deduplication guarantees sb run --write never visits or mutates a file twice.',
-    meta: 'src/lib.rs deduplicate_walk_roots',
+    body: 'Canonical filesystem identity deduplication means sb run --write rewrites a file once, however many paths lead to it.',
+    meta: 'src/lib.rs dedup_walk_results',
   },
   {
     title: 'Smart Path Repair',
-    body: 'Detects unquoted spaces and suggests close directory typos automatically on stderr.',
+    body: 'Detects unquoted spaces and points to a file that exists in another folder, on stderr.',
     meta: 'src/path_repair.rs',
   },
   {
@@ -171,62 +172,34 @@ const ambientNodes = [
   { x: '92%', y: '28%', size: 'sm' },
 ]
 
-const showScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb show "src/adapters/*.rs" parse_file_for_hook\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;110m# src/adapters/typescript.rs:42-78\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: 'pub fn parse_file_for_hook(source: &str) -> Vec<HookDeclaration> {\r\n',
-  },
-  {
-    delay: 140,
-    text: '    let mut parser = ts_parser();\r\n',
-  },
-  {
-    delay: 140,
-    text: '    let tree = parser.parse(source, None).unwrap();\r\n',
-  },
-  {
-    delay: 140,
-    text: '    extract_hooks(&tree.root_node(), source)\r\n',
-  },
-  { delay: 140, text: '}\r\n' },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;110m# src/adapters/python.rs:18-46\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: 'pub fn parse_file_for_hook(source: &str) -> Vec<HookDeclaration> {\r\n',
-  },
-  {
-    delay: 140,
-    text: '    let tree = py_parser().parse(source, None).unwrap();\r\n',
-  },
-  {
-    delay: 140,
-    text: '    walk_python_decls(&tree.root_node(), source)\r\n',
-  },
-  { delay: 140, text: '}\r\n' },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 280,
-    text: '\x1b[38;5;250m# scanned 2 target files, found 2 matching definitions\x1b[0m\r\n',
-  },
-]
+const showScript = toScript(`
+$ sb show 'src/adapters/*.rs' language_name --limit 3
+# 12 match(es) for 'language_name' in 12 of 15 file(s) searched (showing 3; raise --limit to see the rest)
+# src/adapters/base.rs:6-6 LanguageAdapter.language_name (method)
+# in: pub trait LanguageAdapter
+fn language_name(&self) -> &'static str;
+# src/adapters/cpp.rs:9-11 CppAdapter.language_name (method)
+# in: pub struct CppAdapter
+fn language_name(&self) -> &'static str {
+        "cpp"
+    }
+# src/adapters/csharp.rs:9-11 CSharpAdapter.language_name (method)
+# in: pub struct CSharpAdapter
+fn language_name(&self) -> &'static str {
+        "csharp"
+    }
+
+$ sb map The Sorting Bureau/notes.md
+error: \`map\` resolved 0 of 3 path(s); nothing was inspected
+  missing: The, Sorting, Bureau/notes.md
+  An empty result here means the paths are wrong, not that the code has no declarations.
+  that path exists when the arguments are rejoined — quote it: "The Sorting Bureau/notes.md"
+`)
 
 const markdownPreview = `## Multi-Target Show & Safe Rewrites
 
-v4.1.0 expands \`sb show\` beyond single-file restrictions while making AST
-rewrites bulletproof against filesystem traversal duplication.
+v4.1.0 expands \`sb show\` beyond single-file restrictions and makes sure a
+rewrite visits each file once.
 
 - \`sb show <glob> <symbol>\`: inspect implementations across multiple files
 - Canonical path identity deduplication for zero-corruption \`run --write\`
@@ -235,8 +208,8 @@ rewrites bulletproof against filesystem traversal duplication.
 - Scanned file coverage metrics on zero-match searches
 
 \`\`\`bash
-# Inspect all adapter hook implementations
-sb show "src/adapters/*.rs" parse_file_for_hook
+# Read one method in every adapter
+sb show "src/adapters/*.rs" language_name
 
 # Run structural rewrites safely without overlapping duplicate writes
 sb run -p 'println!($$$ARGS)' -r 'tracing::info!($$$ARGS)' --write
@@ -494,7 +467,7 @@ function DeckV410() {
           </div>
           <div className="slide-anchor">
             <span>multi-target show / globs and directories / shebang detection</span>
-            <span>parallel symbol inspection across repositories</span>
+            <span>one symbol across many files</span>
           </div>
         </section>
 
@@ -523,8 +496,8 @@ function DeckV410() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>canonical file identity / device + inode / shortest representation</span>
-            <span>bulletproof AST rewrites with sb run --write</span>
+            <span>canonical path / one visit per file / shortest spelling</span>
+            <span>each file rewritten once by sb run --write</span>
           </div>
         </section>
 
@@ -553,7 +526,7 @@ function DeckV410() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>unquoted spaces / Levenshtein path hints / Markdown frontmatter</span>
+            <span>unquoted spaces / wrong-folder hints / Markdown frontmatter</span>
             <span>robust CLI error recovery for AI agents</span>
           </div>
         </section>
@@ -583,7 +556,7 @@ function DeckV410() {
             </div>
           </div>
           <div className="slide-anchor">
-            <span>scanned file counts / pattern absent vs empty scope / metavariable check</span>
+            <span>scanned file counts / pattern absent vs empty scope / exit codes</span>
             <span>auditable code transformation pipelines</span>
           </div>
         </section>
@@ -605,7 +578,7 @@ function DeckV410() {
               <div className="terminal-shell">
                 <div className="terminal-shell__meta">
                   <span>TERMINAL EMULATOR</span>
-                  <span>sb show "src/adapters/*.rs" parse_file_for_hook</span>
+                  <span>sb show "src/adapters/*.rs" language_name</span>
                 </div>
                 <TerminalDemo
                   active={current === 5}
@@ -613,7 +586,7 @@ function DeckV410() {
                   script={showScript}
                   meta={{
                     title: 'ast-bro show',
-                    subtitle: 'Multi-target glob matching',
+                    subtitle: 'recorded with 4.1.0',
                   }}
                 />
               </div>

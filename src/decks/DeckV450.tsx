@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const scopeFeatures = [
@@ -9,25 +10,25 @@ const scopeFeatures = [
     tag: 'constant',
     title: 'Constant-Scoped Method Calls',
     body: 'Ruby calls on a CamelCase constant (e.g. File.join, Shop::Pricing.price) skip blind global name matching and resolve strictly within the named lexical or absolute scope.',
-    coord: 'src/calls/resolve.rs resolve_ruby_scoped',
+    coord: 'src/calls/resolve.rs resolve_scoped',
   },
   {
     tag: 'accuracy',
     title: '1,744 Calls Promoted to Exact',
     body: 'Audited across 10,524 calls in Lobsters, Jekyll, Mastodon, and Ruby 2.6 stdlib: 1,744 previously unresolved calls resolved as Exact, and 381 false name-matches were purged.',
-    coord: 'tests/ruby_callgraph_audit.rs',
+    coord: 'tests/calls_e2e.rs',
   },
   {
     tag: 'absolute',
     title: 'Root Scope Resolution (::Foo)',
     body: 'Calls prefixed with :: (e.g. ::Pricing.calc) anchor directly at the top-level namespace, ignoring identically named classes in the caller enclosing module.',
-    coord: 'src/adapters/ruby.rs extract_scope',
+    coord: 'src/adapters/ruby.rs _is_constant_path_ruby',
   },
   {
     tag: 'lexical',
     title: 'Outward Scope Walking',
     body: 'Unanchored constants search from the caller lexical scope outward toward the root, mirroring Ruby actual constant resolution algorithm.',
-    coord: 'src/calls/scope_walker.rs',
+    coord: 'src/calls/resolve.rs scope_paths',
   },
 ]
 
@@ -35,20 +36,20 @@ const externalPipeline = [
   {
     step: '1',
     title: 'Inspect Target Constant',
-    body: 'When a Ruby call targets a constant (e.g. JSON.generate or Time.now), the resolver checks if the constant is declared within the project source files.',
-    meta: 'src/calls/resolve.rs check_project_scope',
+    body: 'When a Ruby call names a constant (File.join, Time.now), the resolver checks whether the project’s own Ruby files declare it.',
+    meta: 'src/calls/resolve.rs resolve_scoped',
   },
   {
     step: '2',
     title: 'Identify Undeclared Scopes',
     body: 'Standard library modules (File, Time, SecureRandom) and third-party gem constants that have no definition in the repository are segregated.',
-    meta: 'src/calls/resolve.rs filter_undeclared',
+    meta: 'src/calls/graph.rs CallTarget',
   },
   {
     step: '3',
     title: 'Emit Real [external] Row',
-    body: 'Rather than emitting confusing unresolved stubs, ast-bro outputs explicit external identifiers: "[external] File.join" or "[external] JSON.parse".',
-    meta: 'src/calls/render.rs format_external_call',
+    body: 'The answer names the scope: "[external] File.join" or "[external] Time.now", where it used to print "[unresolved] join".',
+    meta: 'src/calls/render.rs render_callees_text',
   },
   {
     step: '4',
@@ -58,9 +59,9 @@ const externalPipeline = [
   },
   {
     step: '5',
-    title: 'Zero False Positive Linkages',
-    body: 'A project helper method named join or parse is never falsely linked as a callee of File.join or JSON.parse.',
-    meta: 'src/calls/graph.rs',
+    title: 'File.join Is Not Your join',
+    body: 'A project method named join is no longer linked to File.join. All-caps modules such as JSON.parse are still matched by name.',
+    meta: 'src/calls/resolve.rs resolve_scoped',
   },
 ]
 
@@ -75,51 +76,39 @@ const schemaSignals = [
     tag: 'target',
     title: 'Explicit Scope Receivers',
     body: 'Symbol tables store the full canonical scope path (e.g. Shop::Pricing::Service) for every declared Ruby class and module.',
-    coord: 'src/core.rs SymbolTable',
+    coord: 'src/calls/graph.rs symbol_table',
   },
   {
-    tag: 'parity',
-    title: 'Cross-Language Consistency',
-    body: 'Brings Ruby constant scoping to parity with C++ namespace lookups and Java/C# static member resolution.',
-    coord: 'src/calls/resolve.rs',
+    tag: 'others',
+    title: 'Other Languages Unchanged',
+    body: 'The 13,438 call edges in the non-Ruby files of the four measured codebases are the same as in 4.4.0.',
+    coord: 'src/adapters/ruby.rs',
   },
   {
     tag: 'rebuild',
     title: 'Automatic Cache Rebuild on Upgrade',
     body: 'The call-graph cache schema is stamped with an explicit version ID. Upgrading to v4.5.0 triggers an automatic one-time rebuild on the first invocation.',
-    coord: 'src/graph_cache/shared.rs',
+    coord: 'src/graph_cache/cache.rs CACHE_SCHEMA',
   },
 ]
 
-const rubyScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb callers price\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: "\x1b[38;5;250m# 2 caller(s) for 'Shop::Pricing.price' (showing 2):\x1b[0m\r\n",
-  },
-  {
-    delay: 140,
-    text: '  def checkout  app/controllers/checkout_controller.rb:18  \x1b[38;5;110m(Exact)\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  def invoice   app/services/billing_service.rb:42         \x1b[38;5;110m(Exact)\x1b[0m\r\n',
-  },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: "\x1b[38;5;250m# filtered 5 external constant calls: [external] File.join, Time.now\x1b[0m\r\n",
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 260,
-    text: '\x1b[38;5;179m# resolved via constant scope: Shop::Pricing (0 ambiguous name collisions)\x1b[0m\r\n',
-  },
-]
+const rubyScript = toScript(`
+$ sb callers Pricing.price
+# 1 caller(s) for 'Pricing.price':
+app/checkout.rb:4     depth=1 app/checkout.rb::Shop::Checkout::total  (Exact)
+
+$ sb callees Checkout.receipt
+# 5 callee(s) for 'app/checkout.rb::Shop::Checkout::receipt':
+app/checkout.rb:8     [external] File.join  (Exact)
+app/checkout.rb:8     [unresolved] to_i  (Ambiguous)
+app/checkout.rb:8     [external] Time.now  (Exact)
+app/checkout.rb:9     [external] File.write  (Exact)
+app/checkout.rb:9     app/checkout.rb::Shop::Checkout::total  (Exact)
+
+$ sb callees Checkout.receipt --hide-external
+# 1 callee(s) for 'app/checkout.rb::Shop::Checkout::receipt':
+app/checkout.rb:9     app/checkout.rb::Shop::Checkout::total  (Exact)
+`)
 
 const markdownPreview = `## Ruby Constant Scope Resolution
 
@@ -127,7 +116,7 @@ v4.5.0 drastically improves Ruby call graph precision by evaluating calls on
 constants (like \`File.join\` or \`Shop::Pricing.price\`) against their real scopes.
 
 - Resolves constant-scoped calls directly, eliminating fuzzy global matching
-- 1,744 calls promoted from unresolved to \`Exact\` across Mastodon & Jekyll
+- 1,744 calls promoted from unresolved to \`Exact\` across lobsters, jekyll, mastodon and the Ruby stdlib
 - 381 false name-based links eliminated
 - Real \`[external]\` rows for non-project scopes (e.g. \`[external] File.join\`)
 - \`map --json\` gains \`receiver_scope\` ("lexical" vs "absolute")
@@ -135,10 +124,10 @@ constants (like \`File.join\` or \`Shop::Pricing.price\`) against their real sco
 
 \`\`\`bash
 # Trace callers of a scoped Ruby method
-sb callers Shop::Pricing.price
+sb callers Shop.Pricing.price
 
 # Hide standard library and gem callees
-sb callees process_order --hide-external
+sb callees Checkout.receipt --hide-external
 \`\`\`
 `
 
@@ -223,8 +212,8 @@ export function DeckV450() {
                     <span className="metric-label">stdlib and gem tracking</span>
                   </article>
                   <article className="metric-card">
-                    <span className="metric-value">0</span>
-                    <span className="metric-label">false positive linkages</span>
+                    <span className="metric-value">381</span>
+                    <span className="metric-label">wrong name matches removed</span>
                   </article>
                 </div>
               </div>
@@ -322,7 +311,7 @@ export function DeckV450() {
                 <div className="terminal-header">
                   <div className="terminal-meta">
                     <span>Terminal emulator</span>
-                    <span>sb callers price</span>
+                    <span>sb callers Pricing.price</span>
                   </div>
                   <button
                     type="button"
@@ -339,7 +328,7 @@ export function DeckV450() {
                   script={rubyScript}
                   meta={{
                     title: 'ast-bro callers',
-                    subtitle: 'Ruby constant scope resolution',
+                    subtitle: 'a small sample project',
                   }}
                 />
               </div>
@@ -365,7 +354,7 @@ export function DeckV450() {
             <div className="section-head">
               <h2>Schema metadata and automatic cache upgrade</h2>
               <p className="lead">
-                Cross-language receiver scope parity and automatic atomic cache updates.
+                A receiver_scope key on Ruby call sites, and a graph cache that rebuilds once after upgrading.
               </p>
             </div>
             <div className="proof-grid">
@@ -416,13 +405,13 @@ export function DeckV450() {
 
             <div className="closing-panel">
               <p className="closing-panel__quote">
-                Ruby constant scopes resolved to exact declarations. Zero false positive linkages.
+                A Ruby call on a constant resolves in the scope it names, or is marked external.
               </p>
               <div className="closing-panel__archive">
                 <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
                   <a className="chrome-coords--link" href="#">
-                    v4.8.0 (latest)
+                    v4.8.0
                   </a>
                   <a className="chrome-coords--link" href="#v4.7.2">
                     v4.7.2

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
 import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const slideLabels = ['Overview', 'Video', 'Terrain', 'Pipeline', 'Demo', 'System', 'Ask']
@@ -71,7 +72,7 @@ const proofCards = [
   },
   {
     title: 'Deterministic Output',
-    body: 'Tag order sorts by savings, then first-seen, so tests stay stable and screenshots remain consistent.',
+    body: 'Tags go to the most frequent patterns first, with ties broken by the text, so the same input always squeezes the same way.',
     meta: 'src/squeeze/mod.rs L313-L316',
   },
   {
@@ -114,6 +115,56 @@ const ambientNodes = [
   { x: '86%', y: '34%', size: 'sm' },
 ]
 
+const squeezeScript = toScript(`
+$ sb squeeze focus.log
+# focus.log  [squeezed 2.6KB -> 691B, -73.8%]
+# legend:
+#   #T# = 2026-05-30T11:54:
+#   #0# = [Scheduler]
+#   #1# = [WinFocusMonitor]
+#   #2# = queue=
+#   #3# = focus=
+#   #4# = hwnd=
+#   #5# = title=
+#   #6# = ' tick '
+#   #7# = 0 idle
+#   #8# = '20.010 '
+#   #9# = '22.500 '
+#   #a# = '0x1a2f '
+#   #b# = '0x1a30 '
+#   #c# = ast-bro
+#   #d# = 'false '
+#   #e# = 'true '
+#   !1! = #0##6##2##7#
+#   !2! = ' #1# #4##b##3##d##5#terminal'
+#   !3! = ' #1# #4##a##3##e##5##c#'
+#   !4! = #T##8#!1!
+#   !5! = #T##9#!1!
+#   !6! = #T#19.
+#   !7! = #T#21.
+---
+!6!557!3!
+!6!560!3!
+!6!563!3!
+!6!566!3!
+!6!569!3!
+!6!572!3!
+!6!575!3!
+!6!578!3!
+!4!
+    ... x12
+!7!100!2!
+!7!107!2!
+!7!114!2!
+!7!121!2!
+!7!128!2!
+!7!135!2!
+!7!142!2!
+!7!149!2!
+!5!
+    ... x12
+`)
+
 const markdownPreview = `## sb squeeze
 
 Turn long logs, documents, or code excerpts into a smaller result without throwing away the structure that helps people read it later.
@@ -124,15 +175,15 @@ Turn long logs, documents, or code excerpts into a smaller result without throwi
 
 ### sample summary
 
-\`raw_bytes\`: 45012
-\`squeezed_bytes\`: 10204
+\`raw_bytes\`: 2640
+\`squeezed_bytes\`: 691
 \`emitted\`: squeezed
 
 ### legend
 
 - \`#T#\` = \`2026-05-30T11:54:\`
-- \`#0#\` = \`[WinFocusMonitor]\`
-- \`&1\` = \`hwnd=@ focus=@ title=@\`
+- \`#1#\` = \`[WinFocusMonitor]\`
+- \`!3!\` = \` #1# #4##a##3##e##5##c#\`
 `
 
 function DeckV230() {
@@ -320,12 +371,12 @@ function DeckV230() {
               </p>
               <div className="metric-row">
                 <article className="metric-card">
-                  <span className="metric-value">77.3%</span>
-                  <span className="metric-label">typical size reduction</span>
+                  <span className="metric-value">73.8%</span>
+                  <span className="metric-label">smaller, on the demo log</span>
                 </article>
                 <article className="metric-card">
-                  <span className="metric-value">3.4x</span>
-                  <span className="metric-label">more context retained</span>
+                  <span className="metric-value">3.8x</span>
+                  <span className="metric-label">more log in the same space</span>
                 </article>
                 <article className="metric-card">
                   <span className="metric-value">V1</span>
@@ -423,16 +474,16 @@ function DeckV230() {
               <div className="insight-panel">
                 <div className="insight-panel__topline">FIELD READINGS</div>
                 <div className="insight-stat">
-                  <span>45.0KB</span>
-                  <small>Typical large slice before compression</small>
+                  <span>2.6KB</span>
+                  <small>The demo log before compression</small>
                 </div>
                 <div className="insight-stat">
-                  <span>10.2KB</span>
+                  <span>691B</span>
                   <small>Squeezed body plus legend</small>
                 </div>
                 <div className="insight-stat">
-                  <span>&lt;1ms</span>
-                  <small>parse overhead for repeated structure detection</small>
+                  <span>23</span>
+                  <small>legend entries to turn it back</small>
                 </div>
                 <div className="coord-stack">
                   <span>src/lib.rs L552-L1045</span>
@@ -445,7 +496,7 @@ function DeckV230() {
           </div>
           <div className="slide-anchor">
             <span>territory reading / data integrity / real symbols only</span>
-            <span>path/to/file.rs / L124:C12 / 0.82 match score</span>
+            <span>src/squeeze/render.rs / raw fallback</span>
           </div>
         </section>
 
@@ -479,11 +530,11 @@ function DeckV230() {
               </div>
               <div>
                 <span className="compression-strip__label">MAP</span>
-                <p>#T#19.557 #0# #1#0x1a2f ...</p>
+                <p>#T#19.557 #1# #4##a##3##e##5##c#</p>
               </div>
               <div>
                 <span className="compression-strip__label">MACRO</span>
-                <p>&1:C / !2! / x11</p>
+                <p>!6!557!3!</p>
               </div>
               <div>
                 <span className="compression-strip__label">EMIT</span>
@@ -533,15 +584,21 @@ function DeckV230() {
             </div>
 
             <div className="demo-surface">
-              <TerminalDemo key={demoRunId} active={current === 4} runId={demoRunId} />
+              <TerminalDemo
+                key={demoRunId}
+                active={current === 4}
+                runId={demoRunId}
+                script={squeezeScript}
+                meta={{ title: 'sb squeeze', subtitle: 'recorded with 2.3.0' }}
+              />
               <div className="demo-summary">
                 <article className="summary-card">
                   <span className="summary-card__label">Compression</span>
-                  <strong>45.0KB to 10.2KB</strong>
+                  <strong>2.6KB to 691B</strong>
                 </article>
                 <article className="summary-card">
                   <span className="summary-card__label">Legend Size</span>
-                  <strong>1.6KB / reversible</strong>
+                  <strong>23 entries / reversible</strong>
                 </article>
                 <article className="summary-card">
                   <span className="summary-card__label">Status</span>

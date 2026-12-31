@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const elixirGraphFeatures = [
@@ -9,24 +10,24 @@ const elixirGraphFeatures = [
     tag: 'deps',
     title: 'Full Elixir Dependency Graph',
     body: 'deps, reverse-deps, cycles, and graph now parse .ex and .exs files. Imports, aliases, and module references resolve to physical files across the project.',
-    coord: 'src/deps/resolver/elixir.rs',
+    coord: 'src/deps/extract.rs extract_elixir',
   },
   {
     tag: 'calls',
     title: 'Elixir Call Graph and Arity',
     body: 'callers, callees, trace, impact, and context fully support Elixir. Calls resolve by target module, import (only/except), alias, and function arity.',
-    coord: 'src/calls/elixir.rs resolve_call',
+    coord: 'src/calls/elixir.rs resolve',
   },
   {
     tag: 'cycles',
     title: 'Clean Cycle Detection',
     body: 'sb cycles tracks compile-time module dependencies while excluding runtime references by default, unless --include-refs is explicitly supplied.',
-    coord: 'src/deps/cycles.rs',
+    coord: 'src/deps/scc.rs',
   },
   {
     tag: 'trace',
     title: 'Static Call Path Tracing',
-    body: 'sb trace ModuleA.start ModuleB.finish maps the shortest execution path through Elixir functions, inlining OTP handler bodies along the way.',
+    body: 'sb trace ModuleA.start ModuleB.finish prints the shortest static path through Elixir functions, with each function’s source.',
     coord: 'src/calls/trace.rs',
   },
 ]
@@ -36,13 +37,13 @@ const exUnitPipeline = [
     step: '1',
     title: 'ExUnit Blocks as Declarations',
     body: 'ExUnit test, setup, setup_all, and describe macros are recognized as first-class declarations in sb map and the AST index.',
-    meta: 'src/adapters/elixir.rs extract_exunit',
+    meta: 'src/adapters/elixir.rs exunit_decl',
   },
   {
     step: '2',
     title: 'Tests Register as Callers',
-    body: 'Any function invoked inside an ExUnit test block is registered with a test caller edge, creating bidirectional links between tests and code.',
-    meta: 'src/calls/extract.rs link_test_callers',
+    body: 'A test owns the calls in its body, so it is listed as a caller of every function it exercises.',
+    meta: 'src/calls/build.rs',
   },
   {
     step: '3',
@@ -53,14 +54,14 @@ const exUnitPipeline = [
   {
     step: '4',
     title: 'impact --mode tests',
-    body: 'sb impact Module.action --mode tests predicts every ExUnit test file and individual test case that could break when editing that module.',
-    meta: 'src/impact.rs compute_test_impact',
+    body: 'sb impact Module.action --mode tests lists the ExUnit tests that reach that function.',
+    meta: 'src/impact.rs compute_impact',
   },
   {
     step: '5',
-    title: 'Isolated Test Scope',
-    body: 'Test fixtures and test helpers do not pollute production public surface reports emitted by sb surface.',
-    meta: 'src/surface/filter.rs',
+    title: 'Measured on ash_sqlite',
+    body: 'callers MigrationGenerator.generate --tests goes from 0 to 34.',
+    meta: 'src/calls/cli.rs run_callers',
   },
 ]
 
@@ -69,60 +70,41 @@ const isolationSignals = [
     tag: 'families',
     title: 'Strict Language Families',
     body: 'Bare calls are locked to candidates in the caller language family: TypeScript and JavaScript form one family; Java, Kotlin, and Scala form another.',
-    coord: 'src/calls/resolve.rs check_language_family',
+    coord: 'src/calls/resolve.rs lang_family',
   },
   {
     tag: 'zero-leak',
     title: 'Zero Cross-Language Leakage',
     body: 'Eliminates cases where a JavaScript dispatch call could falsely resolve to a Python dispatch function in polyglot codebases.',
-    coord: 'src/calls/resolve.rs filter_candidates',
+    coord: 'src/calls/resolve.rs can_reach',
   },
   {
     tag: 'dotted',
     title: 'Expanded Dotted Queries',
-    body: 'Queries with dots (e.g. Module.func or namespace.class) search hierarchical symbol tables with prefix-aware indexing.',
-    coord: 'src/core.rs SymbolTable::lookup_dotted',
+    body: 'Queries with dots (Billing.Pricing, Shop.Money) match part by part, so C#, Java, Kotlin and Scala namespaces are found too.',
+    coord: 'src/calls/cli_helpers.rs qn_matches',
   },
   {
     tag: 'target-pi',
     title: 'sb install --target pi',
-    body: 'Introduced native installer target for the Pi coding agent, configuring permissions, tool bindings, and agent workflow guidelines.',
-    coord: 'src/install/pi.rs',
+    body: 'Sets ast-bro up for the Pi coding agent: the prompt, an extension that maps long files on read, an MCP entry and the skill.',
+    coord: 'src/installers/pi.rs',
   },
 ]
 
-const elixirCallersScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb impact App.Accounts.create_user --mode tests\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: "\x1b[38;5;250m# impact analysis for 'App.Accounts.create_user' (mode: tests):\x1b[0m\r\n",
-  },
-  {
-    delay: 140,
-    text: '  test/app/accounts_test.exs:24  \x1b[38;5;110mtest "create_user/1 with valid data creates a user"\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  test/app/accounts_test.exs:48  \x1b[38;5;110mtest "create_user/1 with invalid data returns changeset"\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  test/app_web/controllers/user_controller_test.exs:16  \x1b[38;5;110mtest "creates user and redirects"\x1b[0m\r\n',
-  },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;179m# 3 ExUnit test cases identified across 2 test files\x1b[0m\r\n',
-  },
-  {
-    delay: 180,
-    text: '\x1b[38;5;250m# language family: elixir | cross-language leaks: 0\x1b[0m\r\n',
-  },
-]
+const elixirCallersScript = toScript(`
+$ sb impact App.Accounts.create_user --mode tests
+⊕ function create_user (lib/app/accounts.ex::10)
+
+  affected tests (2)
+    → function test create_user/1 accepts a keyword list  (test/app/accounts_test.exs)
+    → function test create_user/1 creates a user  (test/app/accounts_test.exs)
+
+$ sb callers App.Accounts.create_user --tests
+# 2 caller(s) for 'App.Accounts.create_user':
+test/app/accounts_test.exs:13    depth=1 test/app/accounts_test.exs::App.AccountsTest::describe create_user/1::test create_user/1 accepts a keyword list  (Exact)
+test/app/accounts_test.exs:8     depth=1 test/app/accounts_test.exs::App.AccountsTest::describe create_user/1::test create_user/1 creates a user  (Exact)
+`)
 
 const markdownPreview = `## Full Elixir Graph & Language Isolation
 
@@ -259,7 +241,7 @@ export function DeckV460() {
                 <div className="map-chip map-chip--c">Language isolation</div>
                 <div className="legend-box">
                   <span className="legend-box__label">v4.6.0 Elixir Engine</span>
-                  <p>Full OTP dependency mapping and test blast radius prediction</p>
+                  <p>Elixir dependencies, call graph and test impact</p>
                 </div>
               </div>
             </div>
@@ -296,7 +278,7 @@ export function DeckV460() {
             <div className="section-head">
               <h2>ExUnit test caller integration and impact</h2>
               <p className="lead">
-                Bidirectional caller mapping between production functions and ExUnit test cases.
+                ExUnit tests count as callers of the functions they exercise.
               </p>
             </div>
             <div className="pipeline-grid">
@@ -345,7 +327,7 @@ export function DeckV460() {
                   script={elixirCallersScript}
                   meta={{
                     title: 'ast-bro impact',
-                    subtitle: 'ExUnit test caller analysis',
+                    subtitle: 'a small sample project',
                   }}
                 />
               </div>
@@ -422,13 +404,13 @@ export function DeckV460() {
 
             <div className="closing-panel">
               <p className="closing-panel__quote">
-                Elixir becomes ast-bro 15th language. Full dependency and call graph fidelity.
+                Elixir goes from an outline to dependencies, a call graph and ExUnit tests.
               </p>
               <div className="closing-panel__archive">
                 <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
                   <a className="chrome-coords--link" href="#">
-                    v4.8.0 (latest)
+                    v4.8.0
                   </a>
                   <a className="chrome-coords--link" href="#v4.7.2">
                     v4.7.2

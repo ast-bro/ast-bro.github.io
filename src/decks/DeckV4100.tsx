@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const scopingFeatures = [
@@ -9,25 +10,25 @@ const scopingFeatures = [
     tag: 'cpp-linkage',
     title: 'C++ Internal Linkage',
     body: 'In C++ translation units (.cpp, .cc, .cu), static free functions and unnamed namespaces accept callers only from their own file. Prototypes inherit linkage; external files are strictly barred.',
-    coord: 'src/calls/resolve.rs check_cpp_linkage',
+    coord: 'src/calls/resolve.rs admits_by_linkage',
   },
   {
     tag: 'go-pkg',
     title: 'Go Package Scoping',
     body: 'Go calls without a receiver search strictly in their own package directory and dot-imports. They never search foreign packages or methods, and builtins (min, copy) stay unresolved.',
-    coord: 'src/calls/resolve.rs check_go_package',
+    coord: 'src/calls/go.rs resolve_bare',
   },
   {
     tag: 'python-roots',
     title: 'Python Import Roots & Builtins',
-    body: 'Absolute imports match strictly from import roots; relative bindings (from . import helper as h) resolve Exact; builtins like open() never collide with project functions.',
-    coord: 'src/deps/resolver/python.rs',
+    body: 'Absolute imports match only from an import root, relative bindings (from . import helper as h) resolve Exact, and a bare open() is the builtin unless the file imports or defines one.',
+    coord: 'src/deps/resolver/resolve.rs at_import_root',
   },
   {
     tag: 'test-segregation',
     title: 'Test Helper Isolation',
     body: 'Production calls no longer bind by name to functions defined only in test files. Tests still access their helpers without leaking test definitions into production call graphs.',
-    coord: 'src/calls/resolve.rs filter_test_candidates',
+    coord: 'src/calls/resolve.rs drop_test_only',
   },
 ]
 
@@ -36,31 +37,31 @@ const multiDefPipeline = [
     step: '1',
     title: 'Shared Name Detection',
     body: 'When multiple symbols share the same terminal identifier across modules, ast-bro identifies each distinct declaration.',
-    meta: 'src/calls/cli.rs resolve_multidef',
+    meta: 'src/calls/cli.rs collect_callers',
   },
   {
     step: '2',
     title: 'Partitioned Section Reporting',
     body: 'sb callers and sb callees print dedicated, clearly partitioned sections for each matching definition instead of blending them.',
-    meta: 'src/calls/render.rs render_multidef_sections',
+    meta: 'src/calls/render.rs callers_definitions',
   },
   {
     step: '3',
     title: 'context --kind callable|type',
     body: 'When a function and a type share a name, context --kind callable or --kind type disambiguates the target directly.',
-    meta: 'src/context.rs ContextKind',
+    meta: 'src/context.rs TargetKind',
   },
   {
     step: '4',
     title: 'No Receiver, No Method',
     body: 'In Python, TS/JS, and Rust, a call without an explicit receiver (self, this, Self::) never resolves to a method.',
-    meta: 'src/calls/resolve.rs filter_bare_methods',
+    meta: 'src/calls/resolve.rs drop_methods',
   },
   {
     step: '5',
     title: 'Worktree De-duplication',
     body: 'Linked git worktrees are recognized by their common gitdir pointer, ensuring code in worktrees is never indexed or counted twice.',
-    meta: 'src/file_filter.rs deduplicate_worktrees',
+    meta: 'src/file_filter.rs LinkedWorktrees',
   },
 ]
 
@@ -81,58 +82,43 @@ const outlineSignals = [
     tag: 'macro-args',
     title: 'Calls Inside Rust Macros',
     body: 'Calls nested inside arguments of standard Rust macros (format!, vec!, println!) and closure bodies are extracted into the call graph.',
-    coord: 'src/adapters/rust.rs extract_macro_calls',
+    coord: 'src/adapters/rust.rs _calls_in_macro_arguments',
   },
   {
     tag: 'bounded-search',
     title: 'Bounded Search Excerpts',
-    body: 'sb search delivers focused, bounded code excerpts around matched declarations rather than dumping multi-megabyte source chunks.',
-    coord: 'src/search/format.rs clamp_excerpt',
+    body: 'A chunk over 4 KB prints as an excerpt around the query term, with a line saying where the rest is.',
+    coord: 'src/search/format.rs render_hit_body',
   },
 ]
 
-const scopedScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb callers open\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: "\x1b[38;5;250m# callers for 'src/index.py::open' (1):\x1b[0m\r\n",
-  },
-  {
-    delay: 140,
-    text: '  fn init_index  src/index.py:42  \x1b[38;5;110m(Exact via: self-module open)\x1b[0m\r\n',
-  },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: "\x1b[38;5;250m# isolated 14 callers to Python builtin open() across 6 files\x1b[0m\r\n",
-  },
-  {
-    delay: 140,
-    text: '  [unresolved builtin] open(...) in src/config.py, src/storage.py, ...\r\n',
-  },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;179m# 0 false links to builtin open(); C++ internal static linkage enforced\x1b[0m\r\n',
-  },
-  {
-    delay: 180,
-    text: '\x1b[38;5;250m# ast-bro.callers.v1 / clean language-scoped resolution\x1b[0m\r\n',
-  },
-]
+const scopedScript = toScript(`
+$ cat app/config.py
+def read_config(path):
+    with open(path) as f:
+        return f.read()
+
+$ sb callers open    # 4.9.0
+# 2 caller(s) for 'open':
+app/config.py:2     depth=1 app/config.py::read_config  (Exact)
+app/load.py:5     depth=1 app/load.py::load  (Inferred)
+
+$ sb callers open    # 4.10.0
+# 1 caller(s) for 'open':
+app/load.py:5     depth=1 app/load.py::load  (Inferred)
+
+## 1 unresolved call site(s) naming 'open' (receiver not resolvable; possible additional callers):
+app/config.py:2     in app/config.py::read_config  (Ambiguous)
+`)
 
 const markdownPreview = `## Language-Scoped Precision: v4.10.0
 
-ast-bro v4.10.0 closes 54 issues across 57 PRs, enforcing strict language
-scoping boundaries and eliminating ambiguous call-graph false positives.
+ast-bro v4.10.0 closes 54 issues across 57 PRs. A call now follows its own
+language's scoping rules, so fewer calls bind to the wrong function.
 
 - C++ internal linkage: \`static\` functions & unnamed namespaces isolated to TU
 - Go package scoping: bare calls never search outside their package or link methods
-- Python import roots & builtins: \`open()\` never binds to project functions
+- Python import roots & builtins: a bare \`open()\` is the builtin
 - Test helpers isolated from production callers
 - Multi-definition resolution: partitioned reporting for shared names
 - \`sb context --kind callable|type\` picks between functions and types
@@ -207,7 +193,7 @@ export function DeckV4100() {
           <div className="container">
             <div className="hero-grid">
               <div className="hero-copy">
-                <h1>Language-scoped precision, zero ambiguous leakage</h1>
+                <h1>Calls resolve by each language’s own scoping rules</h1>
                 <p className="lede">
                   57 PRs closing 54 issues. Call resolution enforces exact language boundaries:
                   C++ internal linkage, Go package scoping, Python import roots, and test helper isolation.
@@ -321,7 +307,7 @@ export function DeckV4100() {
             <div className="section-head">
               <h2>Language-scoped callers in live terminal</h2>
               <p className="lead">
-                Builtins never bind to project functions, and internal functions stay unpolluted.
+                read_config calls the builtin open(), so it no longer counts as a caller of the project’s own open().
               </p>
             </div>
             <div className="demo-split">
@@ -346,7 +332,7 @@ export function DeckV4100() {
                   script={scopedScript}
                   meta={{
                     title: 'ast-bro callers',
-                    subtitle: 'Language-scoped resolution',
+                    subtitle: 'a small sample project',
                   }}
                 />
               </div>
@@ -393,7 +379,7 @@ export function DeckV4100() {
               <span>Python roots</span>
               <span>context --kind</span>
               <span>bounded excerpts</span>
-              <span>v4.10.0 latest</span>
+              <span>v4.10.0</span>
             </div>
           </div>
         </section>
@@ -404,7 +390,7 @@ export function DeckV4100() {
             <div className="section-head section-head--center">
               <h2>Upgrade to v4.10.0 today</h2>
               <p className="lead">
-                Install ast-bro and experience pristine language scoping and multi-definition cartography.
+                Install through your preferred package manager.
               </p>
             </div>
             <div className="install-grid">
@@ -424,7 +410,7 @@ export function DeckV4100() {
 
             <div className="closing-panel">
               <p className="closing-panel__quote">
-                Respect language linkage. Keep test helpers out of production. Answer shared names without ambiguity.
+                Respect language linkage. Keep test helpers out of production. Answer a shared name once per definition.
               </p>
               <div className="closing-panel__archive">
                 <span className="closing-panel__archive-label">Release versions:</span>

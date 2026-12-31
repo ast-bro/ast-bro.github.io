@@ -1,33 +1,34 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const deadlineFeatures = [
   {
     tag: 'timeout',
-    title: 'Deterministic Parse Deadlines',
+    title: 'Parse Deadlines',
     body: 'Every single file parse is bounded: 3 seconds baseline plus 10 seconds per MiB of source. Pathological files are skipped with a clear note, and the rest of the answer returns intact.',
-    coord: 'src/core.rs parse_with_deadline',
+    coord: 'src/parse.rs deadline_for',
   },
   {
     tag: 'stack',
     title: 'Explicit Stack Traversal',
-    body: 'Call-site and declaration walks execute on a heap-allocated stack rather than deep recursion, preventing process aborts on generated JSX or pathological Markdown.',
-    coord: 'src/calls/extract.rs explicit_stack',
+    body: 'Call-site walks run on an explicit stack instead of recursion, so deeply nested code no longer aborts the process.',
+    coord: 'src/adapters/base.rs walk_preorder',
   },
   {
     tag: 'fifos',
     title: 'Non-Blocking Device Rejection',
-    body: 'Files open in non-blocking mode. Named FIFOs, UNIX sockets, and character devices are rejected immediately with exit 2 rather than hanging the process.',
-    coord: 'src/file_filter.rs open_regular_file',
+    body: 'A file named on the command line opens non-blocking. A FIFO, socket or device is refused with exit 2 instead of hanging the process.',
+    coord: 'src/file_filter.rs open_regular',
   },
   {
     tag: 'clamp',
     title: 'Receiver String Truncation',
-    body: 'Chained call receivers are capped at 256 bytes in the graph index, preventing a 35KB test fixture from generating 168MB of disk cache bloat.',
-    coord: 'src/calls/record.rs clamp_receiver',
+    body: 'A receiver over 256 bytes keeps its start and end. One 35 KB Java call chain used to write a 168 MB cache, now 2.8 MB.',
+    coord: 'src/core.rs bounded_receiver',
   },
 ]
 
@@ -42,13 +43,13 @@ const safetyPipeline = [
     step: '2',
     title: 'Deadline-Bounded AST Parsing',
     body: 'Runs tree-sitter grammars under a 3s + 10s/MiB deadline. Timed-out files are omitted with an explicit path note.',
-    meta: 'src/core.rs',
+    meta: 'src/parse.rs ast_grep',
   },
   {
     step: '3',
     title: 'Explicit-Stack Traversal',
     body: 'Descends through expressions using a heap stack, safely navigating nested arrays, closures, and complex JSX.',
-    meta: 'src/calls/extract.rs',
+    meta: 'src/adapters/base.rs walk_preorder',
   },
   {
     step: '4',
@@ -60,7 +61,7 @@ const safetyPipeline = [
     step: '5',
     title: 'Multi-Process Safe Atomic Cache Save',
     body: 'Atomically persists graph.bin after verifying the disk version has not changed, respecting caches from newer releases.',
-    meta: 'src/graph_cache/shared.rs',
+    meta: 'src/graph_cache/cache.rs save_checked',
   },
 ]
 
@@ -69,69 +70,49 @@ const hardeningSignals = [
     tag: 'go-literals',
     title: 'Go Composite Literals as Constructions',
     body: 'Go struct initializations (T{}, &pkg.T{}, and []T{{...}}) are tracked as constructions in sb callers <Type>.',
-    coord: 'src/adapters/go.rs extract_constructions',
+    coord: 'src/adapters/go.rs _call_sites_from_composite_go',
   },
   {
     tag: 'surface-cycles',
     title: 'export * Mesh & Cycle Termination',
     body: 'sb surface visits each file at most once per depth level, eliminating infinite recursion on re-export meshes.',
-    coord: 'src/surface/barrel.rs',
+    coord: 'src/surface/typescript.rs first_at_depth',
   },
   {
     tag: 'multi-process',
     title: 'Multi-Process graph.bin Protection',
     body: 'A running session reloads an externally updated cache and leaves a newer version\'s cache untouched.',
-    coord: 'src/graph_cache/shared.rs',
+    coord: 'src/graph_cache/cache.rs DiskStamp',
   },
   {
     tag: 'parens',
     title: 'Parenthesized Receiver Resolution',
     body: 'Resolves parenthesized receivers such as ( utils ).run() and method calls invoking properties of imported modules.',
-    coord: 'src/calls/resolve.rs unwrap_parens',
+    coord: 'src/calls/resolve.rs module_receiver',
   },
 ]
 
-const goLiteralsScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb callers User\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: "\x1b[38;5;250m# 3 construction(s) and caller(s) for 'models.User':\x1b[0m\r\n",
-  },
-  {
-    delay: 140,
-    text: '  fn NewUser       pkg/models/user.go:32  \x1b[38;5;110m(construction: &User{})\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  fn SeedDatabase  cmd/seed/main.go:48    \x1b[38;5;110m(construction: User{Name: "admin"})\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  fn GetUsers      pkg/store/db.go:104    \x1b[38;5;110m(type reference: []User)\x1b[0m\r\n',
-  },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;179m# ast-bro.callers.v1 / 2 composite literals + 1 type reference captured\x1b[0m\r\n',
-  },
-  {
-    delay: 180,
-    text: '\x1b[38;5;250m# parse bounds active: 0 timeouts / memory footprint: 1.8MB\x1b[0m\r\n',
-  },
-]
+const goLiteralsScript = toScript(`
+$ sb callers User    # 4.8.0
+# 0 caller(s) for 'User':
+
+$ sb callers User    # 4.9.0
+# 3 caller(s) for 'User':
+
+## 3 construction(s) of struct User:
+cmd/seed/main.go:6     in cmd/seed/main.go::main::main  (Exact)
+cmd/seed/main.go:7     in cmd/seed/main.go::main::main  (Exact)
+models/user.go:8     in models/user.go::models::NewUser  (Exact)
+`)
 
 const markdownPreview = `## Bounded Execution & Hardened Core: v4.9.0
 
-ast-bro v4.9.0 introduces strict resource limits across all operations,
-guaranteeing that pathological files can never hang or crash the CLI or MCP server.
+Six inputs could hang, crash or bloat 4.8.0, and a crash took the whole MCP
+server down. ast-bro v4.9.0 bounds each of them.
 
 - Parse deadlines: 3s + 10s per MiB of source; timed-out files skip cleanly
-- Explicit stack traversal: eliminates stack overflow aborts on deep nesting
-- Non-blocking file opens: FIFOs, sockets, and character devices refused immediately
+- Explicit stack traversal: deep nesting no longer overflows the stack
+- Non-blocking file opens: a FIFO, socket or device named in a command is refused
 - Multi-process safe \`graph.bin\` atomic cache persistence
 - Receiver truncation at 256 bytes prevents megabyte cache bloat
 - Go composite literals (\`T{}\`, \`&pkg.T{}\`) mapped as constructions in \`callers <Type>\`
@@ -206,7 +187,7 @@ export function DeckV490() {
               <div className="hero-copy">
                 <h1>Bounded execution and parse deadlines</h1>
                 <p className="lede">
-                  Zero hangs, zero stack overflows, and zero cache bloat across untrusted and pathological source code.
+                  Six inputs could hang, crash or bloat 4.8.0. Each of them is now bounded.
                 </p>
                 <div className="hero-actions">
                   <a className="btn btn--primary" href="#install">
@@ -226,8 +207,8 @@ export function DeckV490() {
                     <span className="metric-label">receiver clamping cap</span>
                   </article>
                   <article className="metric-card">
-                    <span className="metric-value">0 aborts</span>
-                    <span className="metric-label">explicit heap stack</span>
+                    <span className="metric-value">Deep nesting</span>
+                    <span className="metric-label">walked on an explicit stack</span>
                   </article>
                 </div>
               </div>
@@ -267,9 +248,9 @@ export function DeckV490() {
         <section id="deadlines" className="section">
           <div className="container">
             <div className="section-head">
-              <h2>Deterministic resource limits and graceful degradation</h2>
+              <h2>Limits on time, stack and cache size</h2>
               <p className="lead">
-                Never hang on malformed buffers, named FIFOs, or recursion blowups.
+                Half-typed JSX, deep nesting, export * cycles and named FIFOs no longer stop a command.
               </p>
             </div>
             <div className="signal-grid">
@@ -317,7 +298,7 @@ export function DeckV490() {
             <div className="section-head">
               <h2>Go composite literals in callers</h2>
               <p className="lead">
-                Track struct initializations as first-class constructions without parse hangs.
+                callers on a struct lists the literals that build it.
               </p>
             </div>
             <div className="demo-split">
@@ -342,7 +323,7 @@ export function DeckV490() {
                   script={goLiteralsScript}
                   meta={{
                     title: 'ast-bro callers',
-                    subtitle: 'Go composite literal constructions',
+                    subtitle: 'a small sample project',
                   }}
                 />
               </div>
@@ -368,7 +349,7 @@ export function DeckV490() {
             <div className="section-head">
               <h2>Hardened persistence and literal tracking</h2>
               <p className="lead">
-                Multi-process safe cache operations and comprehensive Go construction extraction.
+                One session no longer overwrites another’s cache, and Go literals count as constructions.
               </p>
             </div>
             <div className="proof-grid">
@@ -399,7 +380,7 @@ export function DeckV490() {
             <div className="section-head section-head--center">
               <h2>Upgrade to v4.9.0</h2>
               <p className="lead">
-                Run ast-bro with confidence on large, untrusted, or generated codebases.
+                Install through your preferred package manager.
               </p>
             </div>
             <div className="install-grid">
@@ -419,13 +400,13 @@ export function DeckV490() {
 
             <div className="closing-panel">
               <p className="closing-panel__quote">
-                Bound every parse. Avoid the recursion stack. Never hang on invalid inputs or bloat disk caches.
+                Bound every parse. Avoid the recursion stack. Cut long receivers before they fill the cache.
               </p>
               <div className="closing-panel__archive">
                 <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
                   <a className="chrome-coords--link" href="#">
-                    v4.10.0 (latest)
+                    v4.10.0
                   </a>
                   <a className="chrome-coords--link" href="#v4.8.0">
                     v4.8.0

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const slideLabels = ['Overview', 'Impact', 'Context', 'Surface', 'Filters', 'Demo', 'System', 'Ask']
@@ -145,13 +146,13 @@ const proofCards = [
   },
   {
     title: 'Breaking Surface, Named',
-    body: 'Flag inversions (--include-ambient → --hide-ambient, --external → --hide-external) are the breaking change, so v3.0.0 bumps major and deprecation notes stay for a release.',
+    body: 'Flag inversions (--include-ambiguous → --hide-ambiguous, --external → --hide-external) are the breaking change, so v3.0.0 bumps major and deprecation notes stay for a release.',
     meta: 'src/calls/cli.rs, src/deps/cli.rs',
   },
   {
-    title: '1119 Tests Green',
-    body: 'Existing suites plus new context_e2e, impact type-transitive, struct-literal construction, and prompt-module tests — 306 unit + 48+ integration — ship alongside the flags.',
-    meta: 'cargo test / cargo test --test',
+    title: '467 Tests',
+    body: 'Unit and end-to-end tests, with new ones for context, impact on types, struct-literal constructions and the prompt module.',
+    meta: 'cargo test',
   },
 ]
 
@@ -183,50 +184,33 @@ const ambientNodes = [
   { x: '88%', y: '32%', size: 'sm' },
 ]
 
-const impactScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb impact LanguageAdapter --mode all --depth 2\x1b[0m\r\n',
-  },
-  { delay: 420, text: '\r\n' },
-  {
-    delay: 300,
-    text: '\x1b[38;5;108m⊕ trait LanguageAdapter  L5-10\x1b[0m\r\n',
-  },
-  { delay: 260, text: '\x1b[38;5;250m## callees (2)\x1b[0m\r\n' },
-  { delay: 160, text: '  → fn language_name()  L6\r\n' },
-  { delay: 160, text: '  → fn parse()         L9\r\n' },
-  { delay: 260, text: '\x1b[38;5;250m## called by (1)\x1b[0m\r\n' },
-  {
-    delay: 200,
-    text: '  fn parse_file_for_hook  src/main_helpers.rs:40  \x1b[38;5;110m(Exact)\x1b[0m\r\n',
-  },
-  { delay: 260, text: '\x1b[38;5;250m## implementors (11)\x1b[0m\r\n' },
-  { delay: 140, text: '  struct CppAdapter      src/adapters/cpp.rs:6\r\n' },
-  { delay: 140, text: '  struct PythonAdapter   src/adapters/python.rs:6\r\n' },
-  { delay: 140, text: '  struct RustAdapter     src/adapters/rust.rs:6\r\n' },
-  { delay: 140, text: '  struct GoAdapter       src/adapters/go.rs:6\r\n' },
-  { delay: 140, text: '  struct JavaAdapter     src/adapters/java.rs:6\r\n' },
-  { delay: 140, text: '  ... (11 total)\r\n' },
-  { delay: 260, text: '\x1b[38;5;250m## file reverse-deps (4)\x1b[0m\r\n' },
-  { delay: 140, text: '  src/main_helpers.rs\r\n' },
-  { delay: 140, text: '  src/installers/mod.rs\r\n' },
-  { delay: 140, text: '  src/calls/cli.rs\r\n' },
-  { delay: 140, text: '  src/search/query.rs\r\n' },
-  { delay: 260, text: '\x1b[38;5;250m## transitive callers at depth 2 (3)\x1b[0m\r\n' },
-  { delay: 140, text: '  fn run  depth=2  src/lib.rs:739\r\n' },
-  { delay: 140, text: '  fn install_prompt  depth=2  src/installers.rs\r\n' },
-  { delay: 140, text: '  fn agent_skill_md  depth=2  src/prompt.rs\r\n' },
-  { delay: 260, text: '\x1b[38;5;250m## affected tests (3)\x1b[0m\r\n' },
-  { delay: 140, text: '  test parses_all_adapters  tests/adapters.rs\r\n' },
-  { delay: 140, text: '  test main_helpers_routes_languages  tests/main_helpers.rs\r\n' },
-  { delay: 140, text: '  test installers_write_skill  tests/installers.rs\r\n' },
-  { delay: 420, text: '\r\n' },
-  {
-    delay: 320,
-    text: '\x1b[38;5;179m# ast-bro.impact.v1 / 1 target, 6 sections, 24 edges resolved\x1b[0m\r\n',
-  },
-]
+const impactScript = toScript(`
+$ sb impact LanguageAdapter
+⊕ trait LanguageAdapter (src/adapters/base.rs::5)
+
+  → imports (file, 1)
+    → use src/core.rs  (src/core.rs)
+
+  ← implemented / called by (11)
+    → struct CppAdapter  (src/adapters/cpp.rs)
+    → struct CSharpAdapter  (src/adapters/csharp.rs)
+    → struct GoAdapter  (src/adapters/go.rs)
+    → struct JavaAdapter  (src/adapters/java.rs)
+    → struct KotlinAdapter  (src/adapters/kotlin.rs)
+    → struct PhpAdapter  (src/adapters/php.rs)
+    → struct PythonAdapter  (src/adapters/python.rs)
+    → struct RubyAdapter  (src/adapters/ruby.rs)
+    → struct RustAdapter  (src/adapters/rust.rs)
+    → struct ScalaAdapter  (src/adapters/scala.rs)
+    → struct TypeScriptAdapter  (src/adapters/typescript.rs)
+
+  ← imported by (file, 2)
+    → bare src/adapters/mod.rs  (src/adapters/mod.rs)
+    → bare src/main_helpers.rs  (src/main_helpers.rs)
+
+  ! 1 symbols transitively affected (depth 2)
+    → function parse_file_for_hook  (src/main_helpers.rs) depth=2 Ambiguous
+`)
 
 const markdownPreview = `## sb impact <Symbol>
 
@@ -674,7 +658,7 @@ function DeckV300() {
               <div className="demo-facts">
                 <article>
                   <span className="demo-facts__value">One call</span>
-                  <p>Six sections ship in ast-bro.impact.v1 — no chained round-trips.</p>
+                  <p>Up to six sections in ast-bro.impact.v1, no chained round-trips. Empty ones are left out.</p>
                 </article>
                 <article>
                   <span className="demo-facts__value">Type-aware</span>
@@ -693,12 +677,12 @@ function DeckV300() {
                 active={current === 5}
                 runId={demoRunId}
                 script={impactScript}
-                meta={{ title: 'sb impact', subtitle: 'live command output' }}
+                meta={{ title: 'sb impact', subtitle: 'recorded with 3.0.0' }}
               />
               <div className="demo-summary">
                 <article className="summary-card">
                   <span className="summary-card__label">Sections</span>
-                  <strong>6 resolved</strong>
+                  <strong>4 with entries</strong>
                 </article>
                 <article className="summary-card">
                   <span className="summary-card__label">Implementors</span>
@@ -761,7 +745,7 @@ function DeckV300() {
           </div>
           <div className="slide-anchor">
             <span>flag inversions / single-source prompt / named breaking surface</span>
-            <span>19 MCP tools / 1119 tests / deprecation warnings ship</span>
+            <span>19 MCP tools / 467 tests / deprecation warnings ship</span>
           </div>
         </section>
 

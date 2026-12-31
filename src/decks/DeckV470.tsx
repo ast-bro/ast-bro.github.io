@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const fastSearchFeatures = [
@@ -9,13 +10,13 @@ const fastSearchFeatures = [
     tag: '3.5x-4.6x',
     title: 'Blazing Warm CLI Search',
     body: 'Warm semantic search latency drops dramatically: pgjdbc drops from 151ms to 33ms; ILSpy drops from 175ms to 50ms. Model rankings and scores remain identical.',
-    coord: 'src/search/engine.rs',
+    coord: 'src/search/download.rs cache_is_valid',
   },
   {
     tag: 'manifest',
     title: 'Manifest Stamp Verification',
     body: 'The 64MB embedding model is verified once on first load and remembered via manifest stamps (size and mtime), completely eliminating repetitive hashing passes.',
-    coord: 'src/search/model_stamp.rs',
+    coord: 'src/search/download.rs FileStamp',
   },
   {
     tag: 'wordpiece',
@@ -42,13 +43,13 @@ const importBindingPipeline = [
     step: '2',
     title: 'Direct Module Declaration Check',
     body: 'When the imported module file directly declares that name as a function or type, the call is immediately bound as Exact.',
-    meta: 'src/calls/resolve.rs bind_declared_symbol',
+    meta: 'src/calls/resolve.rs resolve_via_imports',
   },
   {
     step: '3',
-    title: 'Follow Re-exports & Barrels',
-    body: 'If the target file does not declare the symbol (a barrel re-export like export { real } from "./a"), the lookup traverses through the export chain.',
-    meta: 'src/surface/barrel.rs',
+    title: 'Re-exports & Barrels',
+    body: 'If the file does not declare the name (export { real } from "./a"), the lookup goes on by that name: one candidate is Exact, several give the one the dependency graph reaches.',
+    meta: 'src/calls/resolve.rs resolve_via_imports',
   },
   {
     step: '4',
@@ -74,8 +75,8 @@ const tsBaseUrlSignals = [
   {
     tag: 'extends',
     title: 'Recursive Config extends Chains',
-    body: 'Supports configs that extend parent configs via relative paths (including arrays and comments), merging baseUrl and paths correctly across project workspaces.',
-    coord: 'src/deps/manifest.rs parse_tsconfig',
+    body: 'Configs that extend others through relative paths are read, arrays and comments included, and an explicit null clears an inherited value, as in tsc.',
+    coord: 'src/deps/manifest.rs read_ts_config',
   },
   {
     tag: 'external',
@@ -85,44 +86,27 @@ const tsBaseUrlSignals = [
   },
   {
     tag: 'sync',
-    title: 'Incremental Cache Parity (Schema v12)',
-    body: 'Incremental graph cache updates yield the exact same edges as a cold rebuild, eliminating edge demotion to Ambiguous on file additions.',
+    title: 'Updates Agree With a Rebuild (Schema v12)',
+    body: 'A call that goes through an import is resolved again on every update, as a cold build does, so adding a file no longer turns it Ambiguous.',
     coord: 'src/graph_cache/delta.rs',
   },
 ]
 
-const importScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb callers real\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: "\x1b[38;5;250m# 3 caller(s) for 'src/a.ts::real' (showing 3):\x1b[0m\r\n",
-  },
-  {
-    delay: 140,
-    text: '  fn consumer   src/consumer.ts:14  \x1b[38;5;110m(Exact via: import { real as alias } from "./a")\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  fn reexport   src/index.ts:5      \x1b[38;5;110m(Exact via: export { real } from "./a")\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  fn py_worker  scripts/task.py:28  \x1b[38;5;110m(Exact via: from a import real as alias)\x1b[0m\r\n',
-  },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;179m# resolved across TypeScript barrels and Python imports; 0 stale edges\x1b[0m\r\n',
-  },
-  {
-    delay: 180,
-    text: '\x1b[38;5;250m# warm search cache ready: 33ms search latency\x1b[0m\r\n',
-  },
-]
+const importScript = toScript(`
+$ cat src/index.ts src/direct.ts
+export { real } from "./math"
+
+import { real as alias } from "./math"
+
+export function consumer(): number {
+  return alias(21)
+}
+
+$ sb callers real
+# 2 caller(s) for 'real':
+src/barrel.ts:4     depth=1 src/barrel.ts::viaBarrel  (Exact)
+src/direct.ts:4     depth=1 src/direct.ts::consumer  (Exact)
+`)
 
 const markdownPreview = `## Blazing Warm Search & Exact Import Resolution
 
@@ -134,14 +118,14 @@ import binding for aliased imports, barrels, and TypeScript baseUrl resolution.
 - Imports bind to declared module names: \`use a::real as alias\`, \`import { real as alias }\`
 - Barrel re-exports (\`export { real } from "./a"\`) resolve to the declaring file
 - \`tsconfig.json\` \`baseUrl\` and recursive \`extends\` chains supported
-- Incremental graph cache updates match cold rebuilds byte-for-byte
+- After a change, imported calls resolve as a cold rebuild resolves them
 
 \`\`\`bash
 # Trace callers through aliases and barrels
 sb callers real
 
 # Instant warm semantic search
-sb search "token-budgeted context" --limit 3
+sb search "token-budgeted context" -k 3
 \`\`\`
 `
 
@@ -206,7 +190,7 @@ export function DeckV470() {
               <div className="hero-copy">
                 <h1>Warm CLI search with exact import binding</h1>
                 <p className="lede">
-                  Warm search drops to 33ms; imported calls bind directly to declared symbols.
+                  Warm search drops to 33 ms on pgjdbc; imported calls bind directly to declared symbols.
                 </p>
                 <div className="hero-actions">
                   <a className="btn btn--primary" href="#install">
@@ -227,7 +211,7 @@ export function DeckV470() {
                   </article>
                   <article className="metric-card">
                     <span className="metric-value">Cache Parity</span>
-                    <span className="metric-label">incremental matches cold rebuild</span>
+                    <span className="metric-label">imported calls match a cold rebuild</span>
                   </article>
                 </div>
               </div>
@@ -267,7 +251,7 @@ export function DeckV470() {
         <section id="features" className="section">
           <div className="container">
             <div className="section-head">
-              <h2>Sub-50ms warm CLI semantic search</h2>
+              <h2>Warm CLI search in 33 to 50 ms</h2>
               <p className="lead">
                 Manifest stamps verify model weights without repeated hashing overhead.
               </p>
@@ -293,7 +277,7 @@ export function DeckV470() {
             <div className="section-head">
               <h2>Imports bind to declared target names</h2>
               <p className="lead">
-                Five-phase resolver follows alias chains and barrel exports to the source file.
+                An alias or a barrel leads to the file that declares the function.
               </p>
             </div>
             <div className="pipeline-grid">
@@ -342,7 +326,7 @@ export function DeckV470() {
                   script={importScript}
                   meta={{
                     title: 'ast-bro callers',
-                    subtitle: 'Import binding through aliases and barrels',
+                    subtitle: 'a small sample project',
                   }}
                 />
               </div>
@@ -368,7 +352,7 @@ export function DeckV470() {
             <div className="section-head">
               <h2>Definitive ast-bro engine architecture</h2>
               <p className="lead">
-                Standard-compliant tsconfig extends chains and incremental graph cache parity.
+                tsconfig baseUrl and extends chains, read as tsc reads them.
               </p>
             </div>
             <div className="proof-grid">
@@ -419,13 +403,13 @@ export function DeckV470() {
 
             <div className="closing-panel">
               <p className="closing-panel__quote">
-                Never re-hash a verified model. Follow every alias to its real definition. Keep incremental caches perfectly faithful.
+                Never re-hash a verified model. Follow every alias to its real definition. Resolve imported calls again after every change.
               </p>
               <div className="closing-panel__archive">
                 <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
                   <a className="chrome-coords--link" href="#">
-                    v4.8.0 (latest)
+                    v4.8.0
                   </a>
                   <a className="chrome-coords--link" href="#v4.6.0">
                     v4.6.0

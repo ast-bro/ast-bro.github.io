@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
 import { LATEST, VERSIONS } from '../versions'
-import { TerminalDemo, type Frame } from './TerminalDemo'
+import { TerminalDemo } from './TerminalDemo'
+import { toScript } from './terminalScript'
 import { VersionPicker } from './VersionPicker'
 
 const REPO = 'https://github.com/aeroxy/ast-bro'
@@ -41,20 +42,6 @@ export type Release = {
     summary: string
   }
   closing: string
-}
-
-function toScript(session: string): Frame[] {
-  return session
-    .trim()
-    .split('\n')
-    .map((line) => {
-      const command = line.startsWith('$')
-      const color = command ? '179' : line.startsWith('#') ? '250' : null
-      return {
-        delay: command ? 420 : 140,
-        text: (color ? `\x1b[38;5;${color}m${line}\x1b[0m` : line) + '\r\n',
-      }
-    })
 }
 
 // A phone shows part of a diagram: start where the diagram starts, at the top

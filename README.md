@@ -48,7 +48,7 @@ bun run build
 2. Copy `src/decks/DeckV4140.tsx` and fill in the new release. `ReleaseDeck` holds the layout.
 3. Put the diagram of its release notes in `src/diagrams/<version>.mmd`, with an `accTitle` and an `accDescr`. `vite.config.ts` draws it as an SVG at build time, so visitors download no Mermaid and a diagram that does not parse fails the build.
 
-Terminal sessions on a release page are real output, copied from the release notes.
+Terminal sessions on a release page are real output: copied from the release notes, or recorded with that version of ast-bro.
 
 ## Main Project
 

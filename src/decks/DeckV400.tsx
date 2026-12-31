@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const slideLabels = ['Overview', 'Detail', 'Totals', 'Validate', 'Errors', 'Demo', 'System', 'Ask']
@@ -41,7 +42,7 @@ const mapStages = [
     tag: 'docs',
     title: 'Docs Follow Detail, Not A Separate Flag',
     body: 'include_docs is derived from DetailLevel::Full combined with --no-docs, instead of an always-on switch — signatures mode drops doc comments entirely for a tighter view.',
-    coord: 'src/lib.rs run_map',
+    coord: 'src/lib.rs run_map_digest',
   },
 ]
 
@@ -61,7 +62,7 @@ const totalsPipeline = [
   {
     tag: '3',
     title: 'Exact Header Totals',
-    body: '"# 113 caller(s) for \'x\' (showing 3; raise --limit to see the rest):" — the 113 is now always the true count, never an artifact of where the walk happened to stop.',
+    body: '"# 13 caller(s) for \'resolve_home\' (showing 3; raise --limit to see the rest):" — the 13 is now always the true count, never an artifact of where the walk happened to stop.',
     meta: 'src/calls/render.rs',
   },
   {
@@ -183,41 +184,20 @@ const ambientNodes = [
   { x: '88%', y: '32%', size: 'sm' },
 ]
 
-const callersScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb callers run_callers --limit 3\x1b[0m\r\n',
-  },
-  { delay: 420, text: '\r\n' },
-  {
-    delay: 300,
-    text: "\x1b[38;5;250m# 113 caller(s) for 'run_callers' (showing 3; raise --limit to see the rest):\x1b[0m\r\n",
-  },
-  {
-    delay: 180,
-    text: '  fn main  src/lib.rs:739  \x1b[38;5;110m(Exact)\x1b[0m\r\n',
-  },
-  {
-    delay: 180,
-    text: '  fn dispatch_command  src/main_helpers.rs:52  \x1b[38;5;110m(Exact)\x1b[0m\r\n',
-  },
-  {
-    delay: 180,
-    text: '  fn run_cli_from_args  tests/harness.rs:18  \x1b[38;5;110m(Exact)\x1b[0m\r\n',
-  },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 260,
-    text: "\x1b[38;5;250m# unattributed call sites naming 'run_callers' (2):\x1b[0m\r\n",
-  },
-  { delay: 160, text: '  recv=self  tests/mcp_harness.rs:44\r\n' },
-  { delay: 160, text: '  recv=cli   tests/cli_harness.rs:9\r\n' },
-  { delay: 420, text: '\r\n' },
-  {
-    delay: 320,
-    text: '\x1b[38;5;179m# ast-bro.callers.v1 / total=113 shown=3 truncated=true frontier_truncated=false\x1b[0m\r\n',
-  },
-]
+const callersScript = toScript(`
+$ sb callers resolve_home --limit 3
+# 13 caller(s) for 'resolve_home' (showing 3; raise --limit to see the rest):
+src/deps/cli.rs:266   depth=1 src/deps/cli.rs::find_root_for_with_cache  (Exact)
+src/deps/cli.rs:248   depth=1 src/deps/cli.rs::resolve_dir_root_and_scope  (Exact)
+src/project_root.rs:463   depth=1 src/project_root.rs::tests::resolve_home_caps_at_cwd_does_not_escape  (Exact)
+
+$ sb callers run_callers
+# 1 caller(s) for 'run_callers':
+src/mcp/tools.rs:354   depth=1 src/mcp/tools.rs::call  (Exact)
+
+## 1 unresolved call site(s) naming 'run_callers' (receiver not resolvable; possible additional callers):
+src/lib.rs:1662  in src/lib.rs::run recv=crate::calls::cli  (Ambiguous)
+`)
 
 const markdownPreview = `## isError, not "# error:" text
 
@@ -230,7 +210,7 @@ pseudo-successful string payload.
 - Fully-resolved calls stay byte-identical to the old payload
 
 \`\`\`
-sb callers run_callers --limit 3
+sb callers resolve_home --limit 3
 sb map src/ --detail signatures --max-members 8
 \`\`\`
 `
@@ -653,16 +633,16 @@ function DeckV400() {
             <div className="demo-copy">
               <div className="section-heading section-heading--tight">
                 <p className="eyebrow">LIVE OUTPUT</p>
-                <h2>113 CALLERS. SHOWING 3. NO GUESSING.</h2>
+                <h2>13 CALLERS. SHOWING 3. NO GUESSING.</h2>
               </div>
               <p className="lede lede--narrow">
-                <code>sb callers run_callers --limit 3</code> walks the full call
+                <code>sb callers resolve_home --limit 3</code> walks the full call
                 graph, then trims the rendered list — the header total is exact
                 even though only three rows print.
               </p>
               <div className="demo-facts">
                 <article>
-                  <span className="demo-facts__value">113 total</span>
+                  <span className="demo-facts__value">13 total</span>
                   <p>The full BFS runs before --limit ever touches the result set.</p>
                 </article>
                 <article>
@@ -682,12 +662,12 @@ function DeckV400() {
                 active={current === 5}
                 runId={demoRunId}
                 script={callersScript}
-                meta={{ title: 'sb callers', subtitle: 'live command output' }}
+                meta={{ title: 'sb callers', subtitle: 'recorded with 4.0.0' }}
               />
               <div className="demo-summary">
                 <article className="summary-card">
                   <span className="summary-card__label">Total</span>
-                  <strong>113 exact</strong>
+                  <strong>13 exact</strong>
                 </article>
                 <article className="summary-card">
                   <span className="summary-card__label">Shown</span>

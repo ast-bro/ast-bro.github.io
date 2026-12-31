@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const elixirFeatures = [
@@ -14,20 +15,20 @@ const elixirFeatures = [
   {
     tag: 'protocols',
     title: 'Protocols & Implementations',
-    body: 'defprotocol and defimpl declarations are mapped cleanly. Running sb implements String.Chars instantly uncovers every implementation across the application.',
-    coord: 'src/implements.rs',
+    body: 'defprotocol and defimpl are declarations. sb implements String.Chars lists every type that implements the protocol.',
+    coord: 'src/core.rs _impl_match',
   },
   {
     tag: 'decls',
     title: 'def, defp, defmacro and @doc',
     body: 'Public functions (def), private functions (defp), macros (defmacro), and @doc annotations are cleanly captured without dumping function bodies.',
-    coord: 'src/adapters/elixir.rs extract_decls',
+    coord: 'src/adapters/elixir.rs Walker',
   },
   {
-    tag: 'aliases',
-    title: 'Module Aliases & Imports',
-    body: 'Tracks alias, import, and use statements to establish local lexical module context before resolving function references.',
-    coord: 'src/adapters/elixir.rs extract_imports',
+    tag: 'defimpl',
+    title: 'One Class per Implementation',
+    body: 'defimpl P, for: [A, B] gives one class per type, P.A and P.B, each with base P, so implements lists the real implementors.',
+    coord: 'src/adapters/elixir.rs Walker',
   },
 ]
 
@@ -36,24 +37,24 @@ const goDocsPipeline = [
     step: '1',
     title: 'Grouped Block Comments',
     body: 'A comment preceding a const, var, or type block is correctly attached to the declaration group rather than its first member.',
-    meta: 'src/adapters/go.rs parse_group_doc',
+    meta: 'src/adapters/go.rs _group_context',
   },
   {
     step: '2',
     title: 'Struct Field Documentation',
     body: 'Doc comments and inline annotations on individual struct fields and interface methods are faithfully preserved in detail signatures and full modes.',
-    meta: 'src/adapters/go.rs parse_field_doc',
+    meta: 'src/adapters/go.rs _go_docs',
   },
   {
     step: '3',
     title: '143,636 Declarations Audited',
     body: 'Tested directly against the standard library go/parser on 143,636 declarations across 1,405 real Go files: every doc and group matches 100%.',
-    meta: 'tests/go_parser_audit.rs',
+    meta: 'tests/go_adapter.rs',
   },
   {
     step: '4',
     title: 'Unified JSON Documentation',
-    body: 'JSON reports output doc and group_doc aligning with Go standard compiler conventions for automated doc generators.',
+    body: 'In --json, docs holds the member’s own comment and group holds the comment of its block, with the lines it covers.',
     meta: 'ast-bro.map.v1',
   },
   {
@@ -75,7 +76,7 @@ const fieldsSignals = [
     tag: 'csharp',
     title: 'C# Properties & Events Hidden',
     body: 'Under --no-fields, C# properties, events, and indexers are hidden consistently alongside fields in both map and digest.',
-    coord: 'src/core.rs Kind::Property',
+    coord: 'src/core.rs DeclarationKind::Property',
   },
   {
     tag: 'python',
@@ -87,60 +88,30 @@ const fieldsSignals = [
     tag: 'mcp19',
     title: '19 MCP Tools Fully Described',
     body: 'Every single argument across all 19 MCP tools now carries an explicit schema description, ensuring LLMs generate valid parameter payloads.',
-    coord: 'src/mcp/tools.rs describe_tools',
+    coord: 'src/mcp/tools.rs every_tool_and_property_documents_itself',
   },
 ]
 
-const elixirScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb map lib/app/accounts.ex --detail signatures\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;110mdefmodule App.Accounts do\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  @moduledoc "The Accounts context."\r\n',
-  },
-  {
-    delay: 140,
-    text: '  \x1b[38;5;250m# lib/app/accounts.ex:12-18\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  def list_users() :: [User.t()]\r\n',
-  },
-  {
-    delay: 140,
-    text: '  \x1b[38;5;250m# lib/app/accounts.ex:22-30\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  def get_user!(id :: binary()) :: User.t()\r\n',
-  },
-  {
-    delay: 140,
-    text: '  \x1b[38;5;250m# lib/app/accounts.ex:35-46\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  def create_user(attrs :: map()) :: {:ok, User.t()} | {:error, Changeset.t()}\r\n',
-  },
-  { delay: 140, text: 'end\r\n' },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 260,
-    text: '\x1b[38;5;179m# ast-bro.map.v1 / mapped 1 module, 3 functions in 1.4ms\x1b[0m\r\n',
-  },
-]
+const elixirScript = toScript(`
+$ sb map lib/app/accounts.ex
+# lib/app/accounts.ex ([tiny], 18 lines, 430 chars, 1 types, 3 methods)
+defmodule App.Accounts  L1-17
+    @moduledoc "The Accounts context."
+    @doc "Returns every user."
+    @spec list_users() :: [User.t()] def list_users  L6-8
+    @doc "Creates a user from the given attributes."
+    @spec create_user(map()) :: {:ok, User.t()} | {:error, term()} def create_user(attrs)  L10-14
+    defp normalize(attrs)  L16
+
+$ sb implements String.Chars lib/
+# 1 match(es) for 'String.Chars' (incl. transitive):
+lib/app/accounts/user.ex:8  class String.Chars.App.Accounts.User
+`)
 
 const markdownPreview = `## Elixir Joins ast-bro & Uniform Filtering
 
-v4.4.0 adds Elixir as the 15th supported language, guarantees 100% doc comment
-parity with Go's standard \`go/parser\`, and unifies visibility filtering.
+v4.4.0 adds Elixir as the 15th supported language, reads Go doc
+comments as Go's own \`go/parser\` does, and unifies visibility filtering.
 
 - Full AST mapping for Elixir: \`defmodule\`, \`defprotocol\`, \`defimpl\`, \`def\`, \`defp\`
 - Go doc comments for \`const ()\`, \`var ()\`, and \`type ()\` blocks match \`go/parser\`
@@ -281,7 +252,7 @@ export function DeckV440() {
             <div className="section-head">
               <h2>First-class Elixir structural AST navigation</h2>
               <p className="lead">
-                Maps defmodule, protocols, macros, and spec annotations with zero line bloat.
+                Maps defmodule, protocols, macros, and spec annotations without function bodies.
               </p>
             </div>
             <div className="signal-grid">
@@ -329,7 +300,7 @@ export function DeckV440() {
             <div className="section-head">
               <h2>Elixir module mapping in live terminal</h2>
               <p className="lead">
-                Inspect signatures and documentation of Elixir context modules in 1.4ms.
+                Read the signatures and docs of an Elixir module, and find who implements a protocol.
               </p>
             </div>
             <div className="demo-split">
@@ -354,7 +325,7 @@ export function DeckV440() {
                   script={elixirScript}
                   meta={{
                     title: 'ast-bro map',
-                    subtitle: 'Elixir module outline extraction',
+                    subtitle: 'a small sample project',
                   }}
                 />
               </div>
@@ -437,7 +408,7 @@ export function DeckV440() {
                 <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
                   <a className="chrome-coords--link" href="#">
-                    v4.7.2 (latest)
+                    v4.7.2
                   </a>
                   <a className="chrome-coords--link" href="#v4.6.0">
                     v4.6.0

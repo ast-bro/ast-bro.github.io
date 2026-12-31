@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const slideLabels = ['Overview', 'Windows', 'Search', 'Truncation', 'ReadHook', 'Demo', 'System', 'Ask']
@@ -16,7 +17,7 @@ const windowsFeatures = [
   {
     tag: 'cache',
     title: 'Per-Version Launcher Cache',
-    body: 'On first invocation, npm and Python wrappers download the CI-tested release ZIP into a per-version cache directory, verifying integrity before executing.',
+    body: 'On first use, the npm and Python launchers download the CI-tested release ZIP into a per-version cache and publish the binary with one atomic rename.',
     coord: 'cli-typescript / cli-python',
   },
   {
@@ -38,31 +39,31 @@ const searchPipeline = [
     tag: '1',
     title: 'Declaration-Shaped Chunks',
     body: 'Chunks align with natural language code declarations (functions, structs, classes) instead of arbitrary byte budgets, preserving semantic cohesion.',
-    meta: 'src/search/chunk.rs chunk_file',
+    meta: 'src/search/chunker.rs chunk_file',
   },
   {
     tag: '2',
     title: 'Phase 1: Outline Ranking',
-    body: 'Files are scored first by their structural outlines and symbol summaries before individual chunks are evaluated, pruning irrelevant files early.',
-    meta: 'src/search/index.rs rank_outlines',
+    body: 'Files are scored first by their outlines alone: the signatures that say in one place what a file is for.',
+    meta: 'src/search/index.rs file_prior',
   },
   {
     tag: '3',
-    title: 'Phase 2: Dense Chunk Scoring',
-    body: 'Detailed embedding vector comparisons run only on candidates from high-scoring outlines, drastically boosting retrieval speed and accuracy.',
-    meta: 'src/search/engine.rs score_chunks',
+    title: 'Phase 2: Chunk Scoring',
+    body: 'Each chunk is then scored on its own text, and the score is multiplied by its file’s score from phase one.',
+    meta: 'src/search/index.rs apply_file_prior',
   },
   {
     tag: '4',
     title: 'Precise Byte Offsets',
-    body: 'Every hit reports exact start_byte and end_byte offsets alongside line numbers, enabling LLM tools to slice exact code ranges without extra disk reads.',
+    body: 'Every hit in --json carries start_byte and end_byte beside its line range, so a tool can slice the exact code.',
     meta: 'ast-bro.search.v1',
   },
   {
     tag: '5',
     title: 'Reproducible Rankings',
-    body: 'BM25 and vector tie-breaks are strictly deterministic across runs and platforms, guaranteeing reliable test assertions.',
-    meta: 'src/search/rank.rs',
+    body: 'Ties break on the chunk id, so the same query over the same index returns the same answer.',
+    meta: 'src/search/ranking.rs rerank_topk',
   },
 ]
 
@@ -77,7 +78,7 @@ const truncationSignals = [
     tag: 'split',
     title: 'Display vs Depth Disambiguated',
     body: 'Display limit truncation (truncated=true via --limit) is now strictly separated from graph depth truncation (frontier_truncated=true via --depth).',
-    coord: 'ast-bro.traverse.v1',
+    coord: 'src/deps/render.rs',
   },
   {
     tag: 'safe',
@@ -98,25 +99,25 @@ const readHookSignals = [
     tag: 'hook',
     title: 'Oversized File Read Hook',
     body: 'When an agent attempts to read a file that exceeds host token limits, ast-bro intercepts the request and generates a structural map instead of an error.',
-    coord: 'src/hook/read_hook.rs',
+    coord: 'src/hook/claude_code.rs',
   },
   {
     tag: 'api',
     title: 'Preserves Public Surface',
     body: 'Oversized maps are trimmed intelligently so the public API and major signatures survive even when internal implementation bodies are omitted.',
-    coord: 'src/hook/trim.rs',
+    coord: 'src/hook/decide.rs cap_map',
   },
   {
     tag: 'canonical',
     title: 'Canonical Map Hint',
     body: 'When a map query is too large, ast-bro outputs a canonical guidance hint: "map <dir> --preset digest --max-members 8" across both CLI and MCP.',
-    coord: 'src/lib.rs oversized_map_hint',
+    coord: 'src/lib.rs map_directory_hint',
   },
   {
     tag: 'notice',
     title: 'Clear Token Index Notice',
     body: 'Notices explicitly inform the agent that the deliverable is an AST outline index rather than full source text, preventing hallucinated line queries.',
-    coord: 'src/hook/render.rs',
+    coord: 'src/hook/io.rs',
   },
 ]
 
@@ -152,7 +153,7 @@ const roadmap = [
   {
     phase: 'WEEKS',
     title: 'Leverage Two-Phase Search',
-    body: 'Query codebase semantics with sb search --limit 5 to retrieve declaration-aligned hits with byte spans.',
+    body: 'Query codebase semantics with sb search -k 5 to retrieve declaration-aligned hits with byte spans.',
   },
   {
     phase: 'MONTHS',
@@ -171,57 +172,28 @@ const ambientNodes = [
   { x: '90%', y: '30%', size: 'sm' },
 ]
 
-const searchScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb search "token-budgeted context" --limit 2\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;110m# 1. src/context.rs:48-96 (score: 0.892, bytes: 1420..3180)\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: 'pub fn build_context(symbol: &str, budget: usize) -> ContextReport {\r\n',
-  },
-  {
-    delay: 140,
-    text: '    let mut collector = KnapsackCollector::new(budget);\r\n',
-  },
-  {
-    delay: 140,
-    text: '    collector.add_target_body(symbol);\r\n',
-  },
-  {
-    delay: 140,
-    text: '    collector.add_callees(symbol, DetailLevel::Signatures);\r\n',
-  },
-  { delay: 140, text: '}\r\n' },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;110m# 2. src/mcp/tools.rs:210-245 (score: 0.841, bytes: 6200..7410)\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: 'fn run_context(args: Value) -> CallResult {\r\n',
-  },
-  {
-    delay: 140,
-    text: '    let symbol = args.get("symbol").unwrap().as_str().unwrap();\r\n',
-  },
-  {
-    delay: 140,
-    text: '    let budget = args.get("budget").and_then(|v| v.as_u64()).unwrap_or(8000);\r\n',
-  },
-  { delay: 140, text: '}\r\n' },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 260,
-    text: '\x1b[38;5;250m# ast-bro.search.v1 / 2 matches returned with exact byte offsets\x1b[0m\r\n',
-  },
-]
+const searchScript = toScript(`
+$ sb search "camel case split identifier" -k 1 --json
+{
+  "schema": "ast-bro.search.v1",
+  "query": "camel case split identifier",
+  "alpha": 0.5,
+  "results": [
+    {
+      "path": "src/search/tokens.rs",
+      "start_line": 33,
+      "end_line": 76,
+      "start_byte": 1269,
+      "end_byte": 2705,
+      "language": "rust",
+      "score": 0.03902696818113327,
+      "breadcrumb": "split_identifier",
+      "kind": "source",
+      "content": "pub fn split_identifier(token: &str) -> Vec<String> {\\n    let parts: Vec<String> = if token.contains('_') {\\n        token\\n            .split('_')\\n            .filter(|p| !p.is_empty())\\n            .map(str::to_ascii_lowercase)\\n            .collect()\\n    } else {\\n        camel_split(token)\\n            .into_iter()\\n            .map(|p| p.to_ascii_lowercase())\\n            .collect()\\n    };\\n\\n    if parts.len() >= 2 {\\n        parts\\n    } else {\\n        Vec::new()\\n    }\\n}\\n\\n/// Split text into lowercase identifier-like tokens for BM25 indexing.\\n///\\n/// For each identifier in \`text\` we emit the lowercased compound, followed by\\n/// any sub-tokens. Compound identifiers (camelCase, PascalCase, snake_case) get\\n/// expanded so partial matches work; the original compound stays so exact-match\\n/// boosting can find it.\\npub fn tokenize(text: &str) -> Vec<String> {\\n    let mut result = Vec::new();\\n    for ident in scan_identifiers(text) {\\n        result.push(ident.to_ascii_lowercase());\\n        result.extend(split_identifier(ident));\\n    }\\n    result\\n}\\n\\n/// Split an ASCII identifier on camelCase / PascalCase / digit boundaries.\\n///\\n/// Equivalent to the Python regex \`[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+\`,\\n/// hand-rolled because lookahead isn't worth a regex dep for one site.\\n///\\n/// \\"HandlerStack\\"    -> [\\"Handler\\", \\"Stack\\"]\\n/// \\"getHTTPResponse\\" -> [\\"get\\", \\"HTTP\\", \\"Response\\"]\\n/// \\"XMLParser\\"       -> [\\"XML\\", \\"Parser\\"]\\n"
+    }
+  ]
+}
+`)
 
 const markdownPreview = `## Windows x64 & Rebuilt Semantic Search
 
@@ -237,7 +209,7 @@ semantic search overhaul, and explicit graph truncation signaling.
 
 \`\`\`bash
 # Two-phase semantic search with byte spans
-sb search "token-budgeted context" --limit 5
+sb search "token-budgeted context" -k 5
 
 # Inspect dependency blast radius with depth tracking
 sb impact LanguageAdapter --mode all --depth 2
@@ -605,7 +577,7 @@ function DeckV430() {
               <div className="terminal-shell">
                 <div className="terminal-shell__meta">
                   <span>TERMINAL EMULATOR</span>
-                  <span>sb search "token-budgeted context" --limit 2</span>
+                  <span>sb search "camel case split identifier" -k 1 --json</span>
                 </div>
                 <TerminalDemo
                   active={current === 5}
@@ -613,7 +585,7 @@ function DeckV430() {
                   script={searchScript}
                   meta={{
                     title: 'ast-bro search',
-                    subtitle: 'Declaration-shaped hits',
+                    subtitle: 'recorded with 4.3.0',
                   }}
                 />
               </div>

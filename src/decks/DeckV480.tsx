@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import '../App.css'
-import { TerminalDemo, type Frame } from '../components/TerminalDemo'
+import { TerminalDemo } from '../components/TerminalDemo'
+import { toScript } from '../components/terminalScript'
 import { VersionPicker } from '../components/VersionPicker'
 
 const diffFeatures = [
@@ -15,7 +16,7 @@ const diffFeatures = [
     tag: 'review',
     title: 'Call-Graph Code Review',
     body: 'review evaluates diffs against the call graph at HEAD: identifying callers of changed signatures, removed symbols still called, member constructions, and reaching tests.',
-    coord: 'src/review.rs run_review',
+    coord: 'src/review.rs brief',
   },
   {
     tag: 'history',
@@ -27,7 +28,7 @@ const diffFeatures = [
     tag: '--rev',
     title: 'Zero-Checkout History Inspection',
     body: '--rev on map, digest, and show queries the codebase at any commit directly from git object storage without touching your working tree or index.',
-    coord: 'src/rev.rs git_mirror',
+    coord: 'src/rev.rs RevTree',
   },
 ]
 
@@ -36,31 +37,31 @@ const reviewPipeline = [
     step: '1',
     title: 'Range Blob Ingestion',
     body: 'Reads changed files across commits using git cat-file without checking out trees or touching the working directory.',
-    meta: 'src/git.rs cat_file_batch',
+    meta: 'src/git.rs read_blobs',
   },
   {
     step: '2',
     title: 'Level-by-Level Declaration Matching',
     body: 'Pairs declarations by name, kind, and overloads, tracking renames and moves by token streams with comments stripped.',
-    meta: 'src/changes/matcher.rs',
+    meta: 'src/changes/compare.rs match_file',
   },
   {
     step: '3',
     title: 'Fine-Grained Change Classification',
     body: 'Flags exact modified properties: signature, visibility, documentation, attributes, base types, body logic, or values.',
-    meta: 'src/changes/classify.rs',
+    meta: 'src/changes/compare.rs compare',
   },
   {
     step: '4',
     title: 'Head Call Graph Cross-Referencing',
     body: 'Cross-checks modified signatures against the HEAD call graph to find every caller and verify whether the change updated it.',
-    meta: 'src/review.rs check_callers',
+    meta: 'src/review.rs ApiChange',
   },
   {
     step: '5',
     title: 'Static Test Reachability Walk',
-    body: 'Traverses the call graph backwards from modified declarations to pinpoint every test suite that statically reaches the change.',
-    meta: 'src/review.rs trace_test_reach',
+    body: 'Walks the callers of each changed function to the tests that reach it, and says when --depth stopped the walk.',
+    meta: 'src/review.rs Reach',
   },
 ]
 
@@ -69,60 +70,53 @@ const precisionSignals = [
     tag: 'object-calls',
     title: 'Receiver Object Isolation',
     body: 'Calls on an object never falsely bind to free functions: seen.add on a Set no longer creates an inferred call to a project add function.',
-    coord: 'src/calls/resolve.rs filter_candidates',
+    coord: 'src/calls/resolve.rs drop_free_functions',
   },
   {
     tag: 'paths',
     title: 'TypeScript paths Root Resolution',
     body: 'tsconfig paths aliases resolve from the repository root rather than fuzzy package subdirectories, fixing client import resolution.',
-    coord: 'src/deps/resolver/paths.rs',
+    coord: 'src/deps/resolver/resolve.rs probe_path',
   },
   {
     tag: 'rust-decls',
     title: 'Rust Constants and Statics in map',
     body: 'Module-level const, static, and type items appear in map and diff, aligning Rust declarations with Go, Kotlin, and TypeScript.',
-    coord: 'src/adapters/rust.rs extract_items',
+    coord: 'src/adapters/rust.rs _const_or_static_to_field',
   },
   {
     tag: 'schema-v13',
     title: 'Cache Schema v13 Upgrade',
-    body: 'Graph cache serializes object_receiver flags, cleanly rebuilding once on upgrade without stale edge demotions.',
-    coord: 'src/graph_cache/shared.rs',
+    body: 'Each stored call remembers whether it was made on an object. The graph cache rebuilds once after upgrading.',
+    coord: 'src/calls/graph.rs CallEdge',
   },
 ]
 
-const reviewScript: Frame[] = [
-  {
-    delay: 180,
-    text: '\x1b[38;5;179msb review 4.7.1..4.7.2\x1b[0m\r\n',
-  },
-  { delay: 360, text: '\r\n' },
-  {
-    delay: 240,
-    text: "\x1b[38;5;250m# review 4.7.1..4.7.2 (35 modified, 59 added, 2 removed in 0.53s):\x1b[0m\r\n",
-  },
-  {
-    delay: 140,
-    text: '  sig resolve_via_imports   src/calls/resolve.rs:42   \x1b[38;5;110m(2 caller(s) updated in change)\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  sig tracks_contents       src/deps/manifest.rs:18   \x1b[38;5;110m(2 caller(s) updated in change)\x1b[0m\r\n',
-  },
-  {
-    delay: 140,
-    text: '  sig apply_delta_to_deps   src/graph_cache/delta.rs  \x1b[38;5;110m(1 caller(s) updated in change)\x1b[0m\r\n',
-  },
-  { delay: 300, text: '\r\n' },
-  {
-    delay: 240,
-    text: '\x1b[38;5;179m# 7 of 34 changed functions statically reached by tests within depth 2\x1b[0m\r\n',
-  },
-  {
-    delay: 180,
-    text: '\x1b[38;5;250m# graph cache schema v13 | 4 new MCP tools: diff, review, log, blame\x1b[0m\r\n',
-  },
-]
+const reviewScript = toScript(`
+$ sb review 4.7.1..4.7.2 --limit 1
+# review 4.7.1..4.7.2 (578264ae..1bc6eb1e): 29 file(s), 96 declaration(s) changed; call graph of 1bc6eb1e (built for this review)
+## signature and visibility changes: 4 (showing 1; raise --limit to see the rest)
+~ function resolve_via_imports  src/calls/resolve.rs:748  sig,vis,docs,body
+    - fn resolve_via_imports( spec: &str, bare_name: &str, from_file: &Path, lang: Option<Lang>, aliases: &crate::deps::manifest::ProjectAliases, idx: &crate::deps::resolver::SuffixIndex, root: &Path, symbol_table: &HashMap<String, Vec<Qn>>, ) -> Option<Qn>
+    + pub(crate) fn resolve_via_imports( binding: &ImportBinding, from_file: &Path, lang: Option<Lang>, aliases: &crate::deps::manifest::ProjectAliases, idx: &crate::deps::resolver::SuffixIndex, root: &Path, symbol_table: &HashMap<String, Vec<Qn>>, type_by_name: &HashMap<String, Vec<Qn>>, callable_meta: &HashMap<Qn, CallableMeta>, ) -> Imported
+    callers at the head: 2 (all in declarations this change touched)
+      src/calls/resolve.rs:381  run_with_table
+      … 1 more (raise --limit to see them)
+## types whose members changed: 5 (showing 1; raise --limit to see the rest)
+~ struct CallEdge  src/calls/graph.rs:104  +import
+    constructions at the head: 4 (all in declarations this change touched)
+      src/calls/pass.rs:84  raw_to_edge
+      … 3 more (raise --limit to see them)
+## calls added or dropped: 9 (showing 1; raise --limit to see the rest)
+~ function resolve_via_imports  src/calls/resolve.rs:748  + Lang::from_path, crate::calls::graph::type_key, resolve_from_import  - Qn::new
+## tests
+reached statically within depth 2: 7 of 34 changed function(s) (the walk stopped at the depth with more callers beyond it; raise --depth)
+  ElixirAdapter.parse  src/adapters/elixir.rs:65  <- src/adapters/elixir.rs::tests::a_deep_stack_of_blocks_does_not_exhaust_the_stack, src/adapters/elixir.rs::tests::a_keyword_bodied_implementation_is_signed_without_its_body, src/adapters/elixir.rs::tests::a_keyword_bodied_module_defines_its_functions +17 more
+no static test path within depth 2: 27
+  _handle_import_statement (src/adapters/python.rs:437)
+tests this change touched: src/calls/resolve.rs (1 added), src/calls/trace.rs (1 changed), src/deps/manifest.rs (1 added), tests/calls_e2e.rs (14 added), tests/deps_e2e.rs (21 added)
+## also changed: 14 in the body, 4 in a value, 4 file(s) no adapter reads; \`ast-bro diff 4.7.1..4.7.2\` lists them
+`)
 
 const markdownPreview = `## Code Review Across Commits: diff, review, log & blame
 
@@ -328,7 +322,7 @@ export function DeckV480() {
                 <div className="terminal-header">
                   <div className="terminal-meta">
                     <span>Terminal emulator</span>
-                    <span>sb review 4.7.1..4.7.2</span>
+                    <span>sb review 4.7.1..4.7.2 --limit 1</span>
                   </div>
                   <button
                     type="button"
@@ -345,7 +339,7 @@ export function DeckV480() {
                   script={reviewScript}
                   meta={{
                     title: 'ast-bro review',
-                    subtitle: 'Call-graph review across commit range',
+                    subtitle: 'recorded with 4.8.0',
                   }}
                 />
               </div>
@@ -429,7 +423,7 @@ export function DeckV480() {
                 <span className="closing-panel__archive-label">Release versions:</span>
                 <div className="closing-panel__links">
                   <a className="chrome-coords--link" href="#">
-                    v4.10.0 (latest)
+                    v4.10.0
                   </a>
                   <a className="chrome-coords--link" href="#v4.9.0">
                     v4.9.0
